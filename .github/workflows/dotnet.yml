@@ -26,9 +26,11 @@ jobs:
       - name: Checkout TheSingularityWorkshop/FSM_API repository
         uses: actions/checkout@v4
         with:
-          repository: 'TrentBest/FSM_API' # Using a hypothetical repo name
+          repository: 'TheSingularityWorkshop/FSM_API'
           ref: 'main'  # Adjust branch name as needed
           path: 'FSM_API'
+          # This token is required to checkout a private repo from another repo's workflow
+          token: ${{ secrets.GH_TOKEN }}
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -36,7 +38,8 @@ jobs:
           dotnet-version: '8.0.x' 
 
       - name: Build and restore dependencies
-        run: dotnet build Diagrams/Diagrams.sln --configuration Release
+        run: |
+          dotnet build Diagrams/Diagrams.sln --configuration Release
 
       - name: Run diagram generator tool
         # Navigate to the generator's directory to run the project.
@@ -47,4 +50,6 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: 'Docs: Auto-generate FSM diagrams from codebase'
-          file_pattern: 'Diagrams/FSM_API/FSM_API_ClassDiagram.md'
+          file_pattern: 'Diagrams/FSM_API/*.md'
+          push_options: '--force' # Use force push to overwrite previous commits.
+          branch: main
