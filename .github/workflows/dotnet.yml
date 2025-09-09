@@ -11,36 +11,41 @@ jobs:
     runs-on: ubuntu-latest  # Use a standard Ubuntu runner
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Diagrams repository
         uses: actions/checkout@v4
         with:
           # This is critical! It checks out the repository so the workflow can
           # commit back to it later.
           persist-credentials: false
-          fetch-depth: 0 
+          fetch-depth: 0
+          path: 'Diagrams'
+
+      - name: Checkout TheSingularityWorkshop/FSM_API repository
+        uses: actions/checkout@v4
+        with:
+          repository: 'TheSingularityWorkshop/FSM_API'
+          ref: 'main'  # Adjust branch name as needed
+          path: 'TheSingularityWorkshop/FSM_API'
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          # Use the same .NET version as your projects
           dotnet-version: '8.0.x' 
 
-      - name: Restore dependencies
-        run: dotnet restore
-
-      - name: Build projects
-        run: dotnet build --configuration Release --no-restore
+      - name: Build solutions
+        run: dotnet build "Diagrams/Diagrams.sln" --configuration Release
 
       - name: Run diagram generator tool
-        # Replace 'Your.Generator.Project' with the path to your generator's .csproj file.
-        # This command builds and runs the tool.
-        run: dotnet run --project "path/to/Your.Generator.Project.csproj" --configuration Release
+        # Navigate to the generator's directory to run the project.
+        working-directory: './Diagrams/MermaidGenerator'
+        run: |
+          dotnet run --configuration Release -- ../TheSingularityWorkshop/FSM_API/bin/Release/net8.0/TheSingularityWorkshop.FSM_API.dll
 
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          # The commit message for the automated documentation update.
           commit_message: 'Docs: Auto-generate FSM diagrams from codebase'
-          # This action will look for changes in all files.
-          # You can specify a path like 'docs/' if you prefer.
-          file_pattern: '*.md'
+          file_pattern: 'Diagrams/FSM_API/*.md'
+          repository: 'trentbest/diagrams' # Ensure this is your repository
+          branch: 'main' # The branch to commit to
+          push_options: '--force' # Use force push to overwrite previous commits.
