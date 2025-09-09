@@ -34,4 +34,11 @@ classDiagram
     FSM_API.Create --> FSMBuilder : creates
     FSM_API.Create --> FSMHandle : creates
     FSM_API.Create ..> IStateContext : uses
+
+FSM_API.Interaction --> FSMModifier : creates
+    FSM_API.Interaction ..> IStateContext : uses
+    FSM_API.Interaction ..> FSM : uses
+    FSM_API.Interaction ..> FSMHandle : uses
+    FSM_API.Interaction ..> FSM_API.Error : uses
+    FSM_API.Interaction ..> FSM_API.Internal
 ```
