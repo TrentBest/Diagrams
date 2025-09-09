@@ -1,3 +1,21 @@
-graph TD
-  FSM_API[fa:fa-code FSM API]
-  link FSM_API "TheSingularityWorkshop/Diagrams/FSM_API/ReadMe.md"
+classDiagram
+    Animal <|-- Duck
+    Animal <|-- Fish
+    Animal <|-- Zebra
+    Animal : +int age
+    Animal : +String gender
+    Animal: +isMammal()
+    Animal: +mate()
+    class Duck{
+      +String beakColor
+      +swim()
+      +quack()
+    }
+    class Fish{
+      -int sizeInFeet
+      -canEat()
+    }
+    class Zebra{
+      +bool is_wild
+      +run()
+    }
