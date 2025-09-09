@@ -1,0 +1,46 @@
+name: Generate Mermaid Diagrams
+
+on:
+  push:
+    branches:
+      - main  # Trigger on pushes to the main branch
+  workflow_dispatch:  # Allows manual triggering from the GitHub UI
+
+jobs:
+  generate-docs:
+    runs-on: ubuntu-latest  # Use a standard Ubuntu runner
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # This is critical! It checks out the repository so the workflow can
+          # commit back to it later.
+          persist-credentials: false
+          fetch-depth: 0 
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          # Use the same .NET version as your projects
+          dotnet-version: '8.0.x' 
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build projects
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Run diagram generator tool
+        # Replace 'Your.Generator.Project' with the path to your generator's .csproj file.
+        # This command builds and runs the tool.
+        run: dotnet run --project "path/to/Your.Generator.Project.csproj" --configuration Release
+
+      - name: Commit and push changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          # The commit message for the automated documentation update.
+          commit_message: 'Docs: Auto-generate FSM diagrams from codebase'
+          # This action will look for changes in all files.
+          # You can specify a path like 'docs/' if you prefer.
+          file_pattern: '*.md'
