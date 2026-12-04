@@ -7,6 +7,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 internal static class MermaidGenerator
 {
+    private const string FsmApiContractRepository = "TrentBest/FSM_API";
+    private const string FsmApiContractSha = "7fd35ec00ad43762dc780f688f4c64a5f64fff31";
+
     private static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--self-test") return RunSelfTests();
@@ -224,7 +227,13 @@ internal static class MermaidGenerator
 
     private static ExtractionDocument Extract(string sourceRoot, string sourceRepository, string sourceSha)
     {
-        var document = new ExtractionDocument { SourceRepository = sourceRepository, SourceSha = sourceSha };
+        var document = new ExtractionDocument
+        {
+            SourceRepository = sourceRepository,
+            SourceSha = sourceSha,
+            ApiContractRepository = FsmApiContractRepository,
+            ApiContractSha = FsmApiContractSha
+        };
         var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 .Any(part => part is "bin" or "obj" or ".git"))
@@ -586,6 +595,8 @@ internal sealed class ExtractionDocument
     public string SchemaVersion { get; init; } = "1";
     public string SourceRepository { get; init; } = "";
     public string SourceSha { get; init; } = "";
+    public string ApiContractRepository { get; init; } = "";
+    public string ApiContractSha { get; init; } = "";
     public List<FsmGraph> Machines { get; set; } = [];
     public List<ExtractionDiagnostic> Diagnostics { get; set; } = [];
 }
