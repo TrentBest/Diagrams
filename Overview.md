@@ -27,7 +27,8 @@ Run it against a checked-out source tree and supply the exact commit SHA represe
 ```bash
 dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
   --source-root ../path/to/fsm-api-source \
-  --source-sha <full-commit-sha> \
+  --source-repository TrentBest/FSM_API \
+  --source-sha <full-40-character-commit-sha> \
   --output artifacts/fsm-graphs.json
 ```
 
@@ -35,7 +36,7 @@ The command writes:
 - `fsm-graphs.json`: renderer-neutral FSM graph data, source spans, captured inert expressions, and diagnostics.
 - `fsm-graphs.mmd`: a deterministic Mermaid projection of the extracted graph.
 
-The supplied SHA is copied to every provenance span. Callers are responsible for ensuring the source directory is an exact checkout of that SHA. Generated files are local outputs; the validation workflow does not commit or publish them.
+The repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. Callers are responsible for ensuring the source directory is an exact checkout of that repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. Generated files are local outputs; the validation workflow does not commit or publish them.
 
 ### Current extraction boundary
 
