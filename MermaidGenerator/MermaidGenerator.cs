@@ -126,14 +126,18 @@ internal static class MermaidGenerator
                 {
                     static void Complete()
                     {
-                        FsmApi.Create.CreateFiniteStateMachine("TrafficLight", -1, "Update")
-                            .State("Red", context => { }, null, null)
-                            .State("Green", null, null, null)
-                            .WithInitialState("Red")
-                            .Transition("Red", "Green", context => true)
-                            .Transition("Green", "Green", context => true)
-                            .AnyTransition("Red", context => false)
-                            .Transition(FSM.AnyStateIdentifier, "Red", context => false)
+                        FsmApi.Create.CreateFiniteStateMachine(fsmName: "TrafficLight", processRate: -1, processingGroup: "Update")
+                            .State(name: "Red", onEnter: context => { }, onUpdate: null, onExit: null)
+                            .State(name: "Green", onEnter: null, onUpdate: null, onExit: null)
+                            .WithInitialState(stateName: "Red")
+                            .Transition(from: "Red", to: "Green", condition: context => true)
+                            .Transition(from: "Green", to: "Green", condition: context => true)
+                            .AnyTransition(to: "Red", condition: context => false)
+                            .Transition(from: FSM.AnyStateIdentifier, to: "Red", condition: context => false)
+                            .BuildDefinition();
+
+                        FsmApi.Create.CreateFiniteStateMachine(processingGroup: "LateUpdate")
+                            .State("Default", null, null, null)
                             .BuildDefinition();
                     }
 
@@ -161,11 +165,14 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 2) throw new InvalidOperationException("Expected two string-backed machines; the integer-backed builder must be excluded.");
+            if (first.Machines.Count != 3) throw new InvalidOperationException("Expected three string-backed machines; the integer-backed builder must be excluded.");
             var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
             if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
             if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
                 throw new InvalidOperationException("Factory process rates below -1 must normalize to zero.");
+            var defaults = first.Machines.Single(candidate => candidate.ProcessingGroup == "LateUpdate");
+            if (defaults.Name != "UnNamedFSM" || defaults.ProcessRate != 0)
+                throw new InvalidOperationException("Named factory arguments must not be mistaken for omitted positional arguments.");
             if (machine.Name != "TrafficLight" || machine.States.Count != 2)
                 throw new InvalidOperationException("Traffic-light machine name or state extraction failed.");
             if (machine.InitialState != "Red") throw new InvalidOperationException("Initial-state extraction failed.");
@@ -392,7 +399,8 @@ internal static class MermaidGenerator
             switch (name)
             {
                 case "State":
-                    if (arguments.Count == 0 || !TryGetString(arguments[0].Expression, out var stateName))
+                    var stateNameExpression = FindArgument(arguments, 0, "name");
+                    if (stateNameExpression is null || !TryGetString(stateNameExpression, out var stateName))
                     {
                         AddDiagnostic(diagnostics, "NonLiteralStateName", "State names must be string literals in the first extraction slice.", call, file, sourceSha, sourceText);
                         break;
@@ -401,29 +409,29 @@ internal static class MermaidGenerator
                     graph.States.Add(new FsmState
                     {
                         Name = stateName,
-                        OnEnter = CaptureExpression(arguments, 1, call, file, sourceSha, sourceText),
-                        OnUpdate = CaptureExpression(arguments, 2, call, file, sourceSha, sourceText),
-                        OnExit = CaptureExpression(arguments, 3, call, file, sourceSha, sourceText),
+                        OnEnter = CaptureExpression(arguments, 1, "onEnter", file, sourceSha, sourceText),
+                        OnUpdate = CaptureExpression(arguments, 2, "onUpdate", file, sourceSha, sourceText),
+                        OnExit = CaptureExpression(arguments, 3, "onExit", file, sourceSha, sourceText),
                         Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
                     });
                     break;
 
                 case "WithInitialState":
-                    if (arguments.Count > 0 && TryGetString(arguments[0].Expression, out var initial))
+                    if (FindArgument(arguments, 0, "stateName") is { } initialExpression && TryGetString(initialExpression, out var initial))
                         graph.InitialState = initial;
                     else
                         AddDiagnostic(diagnostics, "NonLiteralInitialState", "Initial state must be a string literal to be resolved.", call, file, sourceSha, sourceText);
                     break;
 
                 case "WithProcessRate":
-                    if (arguments.Count > 0 && TryGetInt(arguments[0].Expression, out var rate))
+                    if (FindArgument(arguments, 0, "rate") is { } rateExpression && TryGetInt(rateExpression, out var rate))
                         graph.ProcessRate = rate;
                     else
                         AddDiagnostic(diagnostics, "NonLiteralProcessRate", "Process rate is not a supported integer literal.", call, file, sourceSha, sourceText);
                     break;
 
                 case "WithProcessingGroup":
-                    if (arguments.Count > 0 && TryGetString(arguments[0].Expression, out var group))
+                    if (FindArgument(arguments, 0, "groupName") is { } groupExpression && TryGetString(groupExpression, out var group))
                         graph.ProcessingGroup = group;
                     else
                         AddDiagnostic(diagnostics, "NonLiteralProcessingGroup", "Processing group must be a string literal to be resolved.", call, file, sourceSha, sourceText);
@@ -494,21 +502,24 @@ internal static class MermaidGenerator
         List<ExtractionDiagnostic> diagnostics,
         bool hasPotentialFsmShadow)
     {
-        var from = anyState ? "*" : arguments.Count > 0 && TryGetString(arguments[0].Expression, out var fromName) ? fromName : null;
+        var fromExpression = anyState ? null : FindArgument(arguments, 0, "from");
         var targetIndex = anyState ? 0 : 1;
         var conditionIndex = anyState ? 1 : 2;
-        var to = arguments.Count > targetIndex && TryGetString(arguments[targetIndex].Expression, out var toName) ? toName : null;
+        var targetExpression = FindArgument(arguments, targetIndex, "to");
+        var condition = CaptureExpression(arguments, conditionIndex, "condition", file, sourceSha, sourceText);
+        var from = anyState ? "*" : fromExpression is not null && TryGetString(fromExpression, out var fromName) ? fromName : null;
+        var to = targetExpression is not null && TryGetString(targetExpression, out var toName) ? toName : null;
 
-        if (!anyState && arguments.Count > 0 &&
-            IsPinnedFsmApiAnyStateIdentifier(arguments[0].Expression, call.SyntaxTree.GetRoot(), hasPotentialFsmShadow))
+        if (!anyState && fromExpression is not null &&
+            IsPinnedFsmApiAnyStateIdentifier(fromExpression, call.SyntaxTree.GetRoot(), hasPotentialFsmShadow))
         {
             // The pinned FSM_API contract defines FSM.AnyStateIdentifier as "__ANY_STATE__".
             // FSMBuilder routes that exact constant through its global any-state transition path.
             from = "*";
             anyState = true;
         }
-        else if (!anyState && arguments.Count > 0 &&
-            arguments[0].Expression.ToString().EndsWith("AnyStateIdentifier", StringComparison.Ordinal))
+        else if (!anyState && fromExpression is not null &&
+            fromExpression.ToString().EndsWith("AnyStateIdentifier", StringComparison.Ordinal))
         {
             from = null;
             AddDiagnostic(diagnostics, "UnresolvedAnyStateIdentifier",
@@ -525,7 +536,7 @@ internal static class MermaidGenerator
             From = from,
             To = to,
             IsAnyState = anyState,
-            Condition = CaptureExpression(arguments, conditionIndex, call, file, sourceSha, sourceText),
+            Condition = condition,
             Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
         };
     }
@@ -551,10 +562,10 @@ internal static class MermaidGenerator
     }
 
     private static CapturedExpression? CaptureExpression(SeparatedSyntaxList<ArgumentSyntax> arguments, int index,
-        InvocationExpressionSyntax call, string file, string sourceSha, string sourceText)
+        string argumentName, string file, string sourceSha, string sourceText)
     {
-        if (arguments.Count <= index) return null;
-        var expression = arguments[index].Expression;
+        var expression = FindArgument(arguments, index, argumentName);
+        if (expression is null) return null;
         return new CapturedExpression
         {
             Text = expression.ToString(),
@@ -597,8 +608,11 @@ internal static class MermaidGenerator
 
     private static ExpressionSyntax? FindArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
     {
-        var named = args.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == name);
-        return named?.Expression ?? (args.Count > position ? args[position].Expression : null);
+        var named = args.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.ValueText == name);
+        if (named is not null) return named.Expression;
+
+        var positional = args.Where(argument => argument.NameColon is null).Select(argument => argument.Expression).ToArray();
+        return positional.Length > position ? positional[position] : null;
     }
 
     private static bool TryGetString(ExpressionSyntax expression, out string value)
