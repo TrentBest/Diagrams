@@ -11,7 +11,7 @@ internal static class MermaidGenerator
     {
         if (args.Length == 1 && args[0] == "--self-test") return RunSelfTests();
 
-        if (!TryReadArguments(args, out var sourceRoot, out var sourceSha, out var outputPath))
+        if (!TryReadArguments(args, out var sourceRoot, out var sourceRepository, out var sourceSha, out var outputPath))
         {
             Console.Error.WriteLine("Usage: dotnet run -- --source-root <directory> --source-sha <commit-sha> [--output <file>]");
             return 2;
@@ -23,7 +23,7 @@ internal static class MermaidGenerator
             return 2;
         }
 
-        var graph = Extract(sourceRoot, sourceSha);
+        var graph = Extract(sourceRoot, sourceRepository, sourceSha);
         var options = new JsonSerializerOptions
         {
             WriteIndented = true,
@@ -145,8 +145,8 @@ internal static class MermaidGenerator
                 """;
             File.WriteAllText(Path.Combine(root, "Fixtures.cs"), fixture);
 
-            var first = Extract(root, "0123456789abcdef");
-            var second = Extract(root, "0123456789abcdef");
+            var first = Extract(root, "TrentBest/FSM_API", "0123456789abcdef0123456789abcdef01234567");
+            var second = Extract(root, "TrentBest/FSM_API", "0123456789abcdef0123456789abcdef01234567");
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
@@ -160,7 +160,7 @@ internal static class MermaidGenerator
                 throw new InvalidOperationException("Self-transition extraction failed.");
             if (!machine.Transitions.Any(t => t.IsAnyState && t.From == "*" && t.To == "Red"))
                 throw new InvalidOperationException("Any-state transition extraction failed.");
-            if (machine.Transitions.Any(t => t.Condition is null || t.Condition.Source.SourceSha != "0123456789abcdef"))
+            if (machine.Transitions.Any(t => t.Condition is null || t.Condition.Source.SourceSha != "0123456789abcdef0123456789abcdef01234567"))
                 throw new InvalidOperationException("Condition expressions must retain exact source provenance.");
             if (!first.Diagnostics.Any(d => d.Code == "IncompleteBuilderChain"))
                 throw new InvalidOperationException("Helper-split builder must be reported as unresolved.");
@@ -188,9 +188,10 @@ internal static class MermaidGenerator
         }
     }
 
-    private static bool TryReadArguments(string[] args, out string sourceRoot, out string sourceSha, out string outputPath)
+    private static bool TryReadArguments(string[] args, out string sourceRoot, out string sourceRepository, out string sourceSha, out string outputPath)
     {
         sourceRoot = "";
+        sourceRepository = "";
         sourceSha = "";
         outputPath = "fsm-graphs.json";
 
@@ -200,6 +201,7 @@ internal static class MermaidGenerator
             switch (args[i])
             {
                 case "--source-root": sourceRoot = args[++i]; break;
+                case "--source-repository": sourceRepository = args[++i]; break;
                 case "--source-sha": sourceSha = args[++i]; break;
                 case "--output": outputPath = args[++i]; break;
                 default: return false;
@@ -207,13 +209,15 @@ internal static class MermaidGenerator
         }
 
         return !string.IsNullOrWhiteSpace(sourceRoot)
+            && !string.IsNullOrWhiteSpace(sourceRepository)
             && !string.IsNullOrWhiteSpace(sourceSha)
-            && sourceSha.Length >= 7;
+            && sourceSha.Length == 40
+            && sourceSha.All(Uri.IsHexDigit);
     }
 
-    private static ExtractionDocument Extract(string sourceRoot, string sourceSha)
+    private static ExtractionDocument Extract(string sourceRoot, string sourceRepository, string sourceSha)
     {
-        var document = new ExtractionDocument { SourceSha = sourceSha };
+        var document = new ExtractionDocument { SourceRepository = sourceRepository, SourceSha = sourceSha };
         var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 .Any(part => part is "bin" or "obj" or ".git"))
@@ -536,6 +540,7 @@ internal static class MermaidGenerator
 internal sealed class ExtractionDocument
 {
     public string SchemaVersion { get; init; } = "1";
+    public string SourceRepository { get; init; } = "";
     public string SourceSha { get; init; } = "";
     public List<FsmGraph> Machines { get; set; } = [];
     public List<ExtractionDiagnostic> Diagnostics { get; set; } = [];
