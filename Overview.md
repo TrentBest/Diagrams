@@ -40,8 +40,9 @@ The consumer repository identity is recorded in the graph document and the full 
 
 ### Current extraction boundary
 
-- Supports inline fluent chains ending in `BuildDefinition()`.
-- Extracts literal string-backed machine names, state names, processing metadata, initial state, `Transition(...)`, and `AnyTransition(...)`.
+- Supports inline fluent chains ending in `BuildDefinition()`, with factory discovery bound to the pinned direct FSM_API type identities rather than method-name matching alone.
+- Recognizes the pinned integer-backed API type as explicitly unsupported and reports custom `*FsmApi` wrappers without treating them as direct string-backed FSM definitions.
+- Extracts literal string-backed machine names, state names, processing metadata, initial state, `Transition(...)`, and `AnyTransition(...)`; positional and named arguments are supported.
 - Uses the first declared state as the default initial state when no explicit initial state is present, matching the current FSM_API definition-building behavior.
 - Captures state callbacks and transition conditions as source text with expression-level source spans. It never executes them.
 - Resolves `FSM.AnyStateIdentifier` to the pinned FSM_API constant `__ANY_STATE__` only for the fully qualified API symbol or the imported API type when no local `FSM` type/alias shadows it. Other lookalike identifiers remain unresolved.
