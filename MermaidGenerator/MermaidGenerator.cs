@@ -13,7 +13,7 @@ internal static class MermaidGenerator
 
         if (!TryReadArguments(args, out var sourceRoot, out var sourceRepository, out var sourceSha, out var outputPath))
         {
-            Console.Error.WriteLine("Usage: dotnet run -- --source-root <directory> --source-sha <commit-sha> [--output <file>]");
+            Console.Error.WriteLine("Usage: dotnet run -- --source-root <directory> --source-repository <owner/name> --source-sha <full-commit-sha> [--output <file>]");
             return 2;
         }
 
