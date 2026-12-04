@@ -205,8 +205,8 @@ internal static class MermaidGenerator
                 || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
                 throw new InvalidOperationException("Mermaid projection is missing expected graph/provenance content.");
 
-            if (EscapeLabel("line\\r\\nbreak") != "line break" ||
-                EscapeComment("line\\r\\nbreak") != "line break")
+            if (EscapeLabel("line\r\nbreak") != "line break" ||
+                EscapeComment("line\r\nbreak") != "line break")
                 throw new InvalidOperationException("Mermaid labels and comments must normalize actual CR/LF control characters.");
 
             var shadowRoot = Path.Combine(root, "shadow");
