@@ -93,6 +93,22 @@ internal static class MermaidGenerator
                 if (factory is null) continue;
 
                 completedFactories.Add(factory);
+                var factoryArguments = factory.ArgumentList.Arguments;
+                var integerBacked = factoryArguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmID")
+                    || (factoryArguments.Count > 0 && factoryArguments[0].Expression is LiteralExpressionSyntax first
+                        && first.IsKind(SyntaxKind.NumericLiteralExpression));
+                if (integerBacked)
+                {
+                    document.Diagnostics.Add(new ExtractionDiagnostic
+                    {
+                        Code = "UnsupportedIntegerBackedBuilder",
+                        Severity = "warning",
+                        Message = "The integer-backed FSM builder overload is recognized but intentionally not extracted in this first slice.",
+                        Source = MakeSpan(factory.GetLocation(), relativePath, sourceSha, text)
+                    });
+                    continue;
+                }
+
                 var machine = ParseMachine(chain, relativePath, sourceSha, text, document.Diagnostics);
                 document.Machines.Add(machine);
             }
@@ -263,11 +279,16 @@ internal static class MermaidGenerator
         };
     }
 
-    private static string? CaptureExpression(SeparatedSyntaxList<ArgumentSyntax> arguments, int index,
+    private static CapturedExpression? CaptureExpression(SeparatedSyntaxList<ArgumentSyntax> arguments, int index,
         InvocationExpressionSyntax call, string file, string sourceSha, string sourceText)
     {
         if (arguments.Count <= index) return null;
-        return arguments[index].Expression.ToString();
+        var expression = arguments[index].Expression;
+        return new CapturedExpression
+        {
+            Text = expression.ToString(),
+            Source = MakeSpan(expression.GetLocation(), file, sourceSha, sourceText)
+        };
     }
 
     private static IReadOnlyList<InvocationExpressionSyntax> GetInvocationChain(InvocationExpressionSyntax terminal)
@@ -381,9 +402,9 @@ internal sealed class FsmGraph
 internal sealed class FsmState
 {
     public string Name { get; set; } = "";
-    public string? OnEnter { get; set; }
-    public string? OnUpdate { get; set; }
-    public string? OnExit { get; set; }
+    public CapturedExpression? OnEnter { get; set; }
+    public CapturedExpression? OnUpdate { get; set; }
+    public CapturedExpression? OnExit { get; set; }
     public SourceSpan Source { get; set; } = new();
 }
 
@@ -392,7 +413,13 @@ internal sealed class FsmTransition
     public string? From { get; set; }
     public string? To { get; set; }
     public bool IsAnyState { get; set; }
-    public string? Condition { get; set; }
+    public CapturedExpression? Condition { get; set; }
+    public SourceSpan Source { get; set; } = new();
+}
+
+internal sealed class CapturedExpression
+{
+    public string Text { get; set; } = "";
     public SourceSpan Source { get; set; } = new();
 }
 
