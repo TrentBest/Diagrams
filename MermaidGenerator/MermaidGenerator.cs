@@ -122,7 +122,7 @@ internal static class MermaidGenerator
                     {
                         FsmApi.Create.CreateFiniteStateMachine("TrafficLight", 0, "Update")
                             .State("Red", context => { }, null, null)
-                            .State("Green")
+                            .State("Green", null, null, null)
                             .WithInitialState("Red")
                             .Transition("Red", "Green", context => true)
                             .Transition("Green", "Green", context => true)
@@ -252,17 +252,33 @@ internal static class MermaidGenerator
 
                 completedFactories.Add(factory);
                 var factoryArguments = factory.ArgumentList.Arguments;
-                var integerBacked = factoryArguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmID")
-                    || (factoryArguments.Count > 0 && factoryArguments[0].Expression is LiteralExpressionSyntax first
-                        && first.IsKind(SyntaxKind.NumericLiteralExpression));
-                if (integerBacked)
+                var namedFsmId = factoryArguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmID");
+                var namedFsmName = factoryArguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmName");
+                var firstPositional = factoryArguments.FirstOrDefault(argument => argument.NameColon is null);
+                var identityArgument = namedFsmName ?? firstPositional;
+                var numericIdentity = identityArgument?.Expression is LiteralExpressionSyntax numeric
+                    && numeric.IsKind(SyntaxKind.NumericLiteralExpression);
+
+                if (namedFsmId || numericIdentity)
                 {
                     document.Diagnostics.Add(new ExtractionDiagnostic
                     {
                         Code = "UnsupportedIntegerBackedBuilder",
                         Severity = "warning",
-                        Message = "The integer-backed FSM builder overload is recognized but intentionally not extracted in this first slice.",
+                        Message = "The integer-backed FSM builder identity is recognized but intentionally not extracted in this first slice.",
                         Source = MakeSpan(factory.GetLocation(), relativePath, sourceSha, text)
+                    });
+                    continue;
+                }
+
+                if (identityArgument is not null && !TryGetString(identityArgument.Expression, out _))
+                {
+                    document.Diagnostics.Add(new ExtractionDiagnostic
+                    {
+                        Code = "UnresolvedFactoryIdentity",
+                        Severity = "warning",
+                        Message = "The factory identity is not a literal string. The extractor will not guess whether this is a dynamic string-backed name or an integer-backed FSM ID.",
+                        Source = MakeSpan(identityArgument.Expression.GetLocation(), relativePath, sourceSha, text)
                     });
                     continue;
                 }
