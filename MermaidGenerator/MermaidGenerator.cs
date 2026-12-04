@@ -9,6 +9,8 @@ internal static class MermaidGenerator
 {
     private static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--self-test") return RunSelfTests();
+
         if (!TryReadArguments(args, out var sourceRoot, out var sourceSha, out var outputPath))
         {
             Console.Error.WriteLine("Usage: dotnet run -- --source-root <directory> --source-sha <commit-sha> [--output <file>]");
@@ -106,6 +108,85 @@ internal static class MermaidGenerator
     private static string EscapeComment(string value) =>
         value.Replace("\\r", " ", StringComparison.Ordinal)
             .Replace("\\n", " ", StringComparison.Ordinal);
+
+    private static int RunSelfTests()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "diagrams-fsm-selftest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var fixture = """
+                internal static class Fixtures
+                {
+                    static void Complete()
+                    {
+                        FsmApi.Create.CreateFiniteStateMachine("TrafficLight", 0, "Update")
+                            .State("Red", context => { }, null, null)
+                            .State("Green")
+                            .WithInitialState("Red")
+                            .Transition("Red", "Green", context => true)
+                            .Transition("Green", "Green", context => true)
+                            .AnyTransition("Red", context => false)
+                            .BuildDefinition();
+                    }
+
+                    static void SplitAcrossHelpers()
+                    {
+                        var builder = FsmApi.Create.CreateFiniteStateMachine("Split");
+                        builder.State("Waiting");
+                        builder.BuildDefinition();
+                    }
+
+                    static void IntegerBacked()
+                    {
+                        FsmApi.Create.CreateFiniteStateMachine(42, 0, 0).BuildDefinition();
+                    }
+                }
+                """;
+            File.WriteAllText(Path.Combine(root, "Fixtures.cs"), fixture);
+
+            var first = Extract(root, "0123456789abcdef");
+            var second = Extract(root, "0123456789abcdef");
+            var serializedFirst = JsonSerializer.Serialize(first);
+            var serializedSecond = JsonSerializer.Serialize(second);
+
+            if (first.Machines.Count != 1) throw new InvalidOperationException("Expected exactly one string-backed machine.");
+            var machine = first.Machines[0];
+            if (machine.Name != "TrafficLight" || machine.States.Count != 2)
+                throw new InvalidOperationException("Traffic-light machine name or state extraction failed.");
+            if (machine.InitialState != "Red") throw new InvalidOperationException("Initial-state extraction failed.");
+            if (machine.Transitions.Count != 3) throw new InvalidOperationException("Transition extraction failed.");
+            if (!machine.Transitions.Any(t => t.From == "Green" && t.To == "Green"))
+                throw new InvalidOperationException("Self-transition extraction failed.");
+            if (!machine.Transitions.Any(t => t.IsAnyState && t.From == "*" && t.To == "Red"))
+                throw new InvalidOperationException("Any-state transition extraction failed.");
+            if (machine.Transitions.Any(t => t.Condition is null || t.Condition.Source.SourceSha != "0123456789abcdef"))
+                throw new InvalidOperationException("Condition expressions must retain exact source provenance.");
+            if (!first.Diagnostics.Any(d => d.Code == "IncompleteBuilderChain"))
+                throw new InvalidOperationException("Helper-split builder must be reported as unresolved.");
+            if (!first.Diagnostics.Any(d => d.Code == "UnsupportedIntegerBackedBuilder"))
+                throw new InvalidOperationException("Integer-backed builder must be explicitly unsupported.");
+            if (serializedFirst != serializedSecond)
+                throw new InvalidOperationException("Extraction output is not deterministic.");
+
+            var mermaid = RenderMermaid(first);
+            if (!mermaid.Contains("Any state", StringComparison.Ordinal)
+                || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
+                throw new InvalidOperationException("Mermaid projection is missing expected graph/provenance content.");
+
+            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, expression provenance, unsupported paths, and deterministic output.");
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"FAIL: {exception.Message}");
+            return 1;
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 
     private static bool TryReadArguments(string[] args, out string sourceRoot, out string sourceSha, out string outputPath)
     {
