@@ -35,3 +35,6 @@ jobs:
 
       - name: Build
         run: dotnet build Diagrams.sln --configuration Release --no-restore
+
+      - name: Run source-extractor fixture tests
+        run: dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release --no-build -- --self-test
