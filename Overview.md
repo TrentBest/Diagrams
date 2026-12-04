@@ -36,7 +36,7 @@ The command writes:
 - `fsm-graphs.json`: renderer-neutral FSM graph data, source spans, captured inert expressions, and diagnostics.
 - `fsm-graphs.mmd`: a deterministic Mermaid projection of the extracted graph.
 
-The repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. Callers are responsible for ensuring the source directory is an exact checkout of that repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. Generated files are local outputs; the validation workflow does not commit or publish them.
+The consumer repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. The graph also records the FSM_API contract revision used to interpret builder semantics: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`. Callers are responsible for ensuring the source directory is an exact checkout of the declared consumer repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. Generated files are local outputs; the validation workflow does not commit or publish them.
 
 ### Current extraction boundary
 
