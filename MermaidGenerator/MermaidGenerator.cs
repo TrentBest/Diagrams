@@ -120,7 +120,7 @@ internal static class MermaidGenerator
                 {
                     static void Complete()
                     {
-                        FsmApi.Create.CreateFiniteStateMachine("TrafficLight", 0, "Update")
+                        FsmApi.Create.CreateFiniteStateMachine("TrafficLight", -1, "Update")
                             .State("Red", context => { }, null, null)
                             .State("Green", null, null, null)
                             .WithInitialState("Red")
@@ -140,6 +140,10 @@ internal static class MermaidGenerator
                     static void IntegerBacked()
                     {
                         FsmApi.Create.CreateFiniteStateMachine(42, 0, 0).BuildDefinition();
+
+                        FsmApi.Create.CreateFiniteStateMachine("CoercedRate", -2, "Update")
+                            .State("Idle", null, null, null)
+                            .BuildDefinition();
                     }
                 }
                 """;
@@ -150,8 +154,11 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 1) throw new InvalidOperationException("Expected exactly one string-backed machine.");
-            var machine = first.Machines[0];
+            if (first.Machines.Count != 2) throw new InvalidOperationException("Expected two string-backed machines; the integer-backed builder must be excluded.");
+            var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
+            if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
+            if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
+                throw new InvalidOperationException("Factory process rates below -1 must normalize to zero.");
             if (machine.Name != "TrafficLight" || machine.States.Count != 2)
                 throw new InvalidOperationException("Traffic-light machine name or state extraction failed.");
             if (machine.InitialState != "Red") throw new InvalidOperationException("Initial-state extraction failed.");
@@ -325,7 +332,7 @@ internal static class MermaidGenerator
         var graph = new FsmGraph
         {
             Name = ReadStringArgument(factoryArgs, 0, "fsmName") ?? "UnNamedFSM",
-            ProcessRate = ReadIntArgument(factoryArgs, 1, "processRate") ?? 0,
+            ProcessRate = NormalizeFactoryProcessRate(ReadIntArgument(factoryArgs, 1, "processRate") ?? 0, factory, file, sourceSha, sourceText, diagnostics),
             ProcessingGroup = ReadStringArgument(factoryArgs, 2, "processingGroup") ?? "Update",
             Source = MakeSpan(factory.GetLocation(), file, sourceSha, sourceText)
         };
@@ -417,6 +424,17 @@ internal static class MermaidGenerator
         }
 
         return graph;
+    }
+
+    private static int NormalizeFactoryProcessRate(int requestedRate, InvocationExpressionSyntax factory,
+        string file, string sourceSha, string sourceText, List<ExtractionDiagnostic> diagnostics)
+    {
+        if (requestedRate >= -1) return requestedRate;
+
+        AddDiagnostic(diagnostics, "FactoryProcessRateNormalized",
+            $"FSM_API normalizes factory processRate {requestedRate} to 0; the graph records the effective value.",
+            factory, file, sourceSha, sourceText);
+        return 0;
     }
 
     private static FsmTransition ParseTransition(
@@ -520,6 +538,16 @@ internal static class MermaidGenerator
         if (expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NumericLiteralExpression)
             && int.TryParse(literal.Token.ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
             return true;
+
+        if (expression is PrefixUnaryExpressionSyntax unary && unary.IsKind(SyntaxKind.UnaryMinusExpression)
+            && unary.Operand is LiteralExpressionSyntax negativeLiteral
+            && negativeLiteral.IsKind(SyntaxKind.NumericLiteralExpression)
+            && int.TryParse(negativeLiteral.Token.ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var magnitude))
+        {
+            value = -magnitude;
+            return true;
+        }
+
         value = 0;
         return false;
     }
