@@ -1,87 +1,417 @@
-﻿using System;
-using System.IO;
-using System.Reflection;
-using System.Text;
-using System.Linq;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-
-public class MermaidGenerator
+internal static class MermaidGenerator
 {
-    public static void Main(string[] args)
+    private static int Main(string[] args)
     {
-        if (args.Length != 1)
+        if (!TryReadArguments(args, out var sourceRoot, out var sourceSha, out var outputPath))
         {
-            Console.WriteLine("Usage: dotnet run <path-to-fsm-api-dll>");
-            return;
+            Console.Error.WriteLine("Usage: dotnet run -- --source-root <directory> --source-sha <commit-sha> [--output <file>]");
+            return 2;
         }
 
-        string assemblyPath = args[0];
-
-        if (!File.Exists(assemblyPath))
+        if (!Directory.Exists(sourceRoot))
         {
-            Console.WriteLine($"Error: Assembly not found at {assemblyPath}");
-            return;
+            Console.Error.WriteLine($"Source directory does not exist: {sourceRoot}");
+            return 2;
         }
 
-        try
+        var graph = Extract(sourceRoot, sourceSha);
+        var options = new JsonSerializerOptions
         {
-            Assembly assembly = Assembly.LoadFrom(assemblyPath);
-            Console.WriteLine($"Successfully loaded assembly: {assembly.FullName}");
+            WriteIndented = true,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        File.WriteAllText(outputPath, JsonSerializer.Serialize(graph, options) + Environment.NewLine);
 
-            // Generate and save Class Diagram for the FSM_API namespace
-            GenerateClassDiagram(assembly);
-
-            // You would add more methods here for other diagrams
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"An error occurred: {ex.Message}");
-            Console.WriteLine(ex.StackTrace);
-        }
+        Console.WriteLine($"Wrote {graph.Machines.Count} FSM graph(s) and {graph.Diagnostics.Count} diagnostic(s) to {outputPath}");
+        return graph.Diagnostics.Any(d => d.Severity == "error") ? 1 : 0;
     }
 
-    private static void GenerateClassDiagram(Assembly assembly)
+    private static bool TryReadArguments(string[] args, out string sourceRoot, out string sourceSha, out string outputPath)
     {
-        var mermaidBuilder = new StringBuilder();
-        mermaidBuilder.AppendLine("```mermaid");
-        mermaidBuilder.AppendLine("classDiagram");
-        mermaidBuilder.AppendLine("  direction TB"); // Top-to-bottom for clarity
+        sourceRoot = "";
+        sourceSha = "";
+        outputPath = "fsm-graphs.json";
 
-        // Find all public types in your specific namespace
-        var types = assembly.GetTypes()
-                            .Where(t => t.IsPublic && t.Namespace != null && t.Namespace.StartsWith("TheSingularityWorkshop.FSM_API"))
-                            .ToList();
-
-        // 1. Define all classes/interfaces
-        foreach (var type in types)
+        for (var i = 0; i < args.Length; i++)
         {
-            // Simple logic, you'd expand on this.
-            string typeName = type.Name;
-            mermaidBuilder.AppendLine($"  class {typeName} {{");
-
-            // Add properties
-            foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            if (i + 1 >= args.Length) return false;
+            switch (args[i])
             {
-                mermaidBuilder.AppendLine($"    +{prop.PropertyType.Name} {prop.Name}");
+                case "--source-root": sourceRoot = args[++i]; break;
+                case "--source-sha": sourceSha = args[++i]; break;
+                case "--output": outputPath = args[++i]; break;
+                default: return false;
             }
-
-            // Add methods
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(m => !m.IsSpecialName))
-            {
-                var parameters = string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name));
-                mermaidBuilder.AppendLine($"    +{method.ReturnType.Name} {method.Name}({parameters})");
-            }
-
-            mermaidBuilder.AppendLine("  }");
         }
 
-        // 2. Add relationships (inheritance, association, etc.)
-        // This is a more advanced topic and requires deeper reflection and analysis
-        // of type usage, base classes, interfaces, and property types.
-
-        mermaidBuilder.AppendLine("```");
-        string mermaidContent = mermaidBuilder.ToString();
-        File.WriteAllText("FSM_API_ClassDiagram.md", mermaidContent);
-        Console.WriteLine("Generated FSM_API_ClassDiagram.md successfully!");
+        return !string.IsNullOrWhiteSpace(sourceRoot)
+            && !string.IsNullOrWhiteSpace(sourceSha)
+            && sourceSha.Length >= 7;
     }
+
+    private static ExtractionDocument Extract(string sourceRoot, string sourceSha)
+    {
+        var document = new ExtractionDocument { SourceSha = sourceSha };
+        var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(part => part is "bin" or "obj" or ".git"))
+            .OrderBy(path => Path.GetRelativePath(sourceRoot, path), StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var file in files)
+        {
+            var text = File.ReadAllText(file);
+            var tree = CSharpSyntaxTree.ParseText(text, path: file);
+            var root = tree.GetRoot();
+            var relativePath = Path.GetRelativePath(sourceRoot, file).Replace(Path.DirectorySeparatorChar, '/');
+
+            foreach (var error in tree.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                document.Diagnostics.Add(new ExtractionDiagnostic
+                {
+                    Code = "CSharpParseError",
+                    Severity = "error",
+                    Message = error.GetMessage(CultureInfo.InvariantCulture),
+                    Source = MakeSpan(error.Location, relativePath, sourceSha, text)
+                });
+            }
+
+            var completedFactories = new HashSet<InvocationExpressionSyntax>();
+            foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                if (GetInvokedName(invocation) != "BuildDefinition") continue;
+                var chain = GetInvocationChain(invocation);
+                var factory = chain.FirstOrDefault(call => GetInvokedName(call) == "CreateFiniteStateMachine");
+                if (factory is null) continue;
+
+                completedFactories.Add(factory);
+                var machine = ParseMachine(chain, relativePath, sourceSha, text, document.Diagnostics);
+                document.Machines.Add(machine);
+            }
+
+            foreach (var factory in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                         .Where(call => GetInvokedName(call) == "CreateFiniteStateMachine" && !completedFactories.Contains(call)))
+            {
+                document.Diagnostics.Add(new ExtractionDiagnostic
+                {
+                    Code = "IncompleteBuilderChain",
+                    Severity = "warning",
+                    Message = "A factory call was found without a containing BuildDefinition() chain. Helper-split or incomplete builder flows are not followed in this extraction slice.",
+                    Source = MakeSpan(factory.GetLocation(), relativePath, sourceSha, text)
+                });
+            }
+        }
+
+        document.Machines = document.Machines
+            .OrderBy(machine => machine.Source.File, StringComparer.Ordinal)
+            .ThenBy(machine => machine.Source.StartLine)
+            .ThenBy(machine => machine.Name, StringComparer.Ordinal)
+            .ToList();
+        document.Diagnostics = document.Diagnostics
+            .OrderBy(d => d.Source?.File, StringComparer.Ordinal)
+            .ThenBy(d => d.Source?.StartLine ?? 0)
+            .ThenBy(d => d.Code, StringComparer.Ordinal)
+            .ToList();
+        return document;
+    }
+
+    private static FsmGraph ParseMachine(
+        IReadOnlyList<InvocationExpressionSyntax> chain,
+        string file,
+        string sourceSha,
+        string sourceText,
+        List<ExtractionDiagnostic> diagnostics)
+    {
+        var factory = chain.First(call => GetInvokedName(call) == "CreateFiniteStateMachine");
+        var factoryArgs = factory.ArgumentList.Arguments;
+        var graph = new FsmGraph
+        {
+            Name = ReadStringArgument(factoryArgs, 0, "fsmName") ?? "UnNamedFSM",
+            ProcessRate = ReadIntArgument(factoryArgs, 1, "processRate") ?? 0,
+            ProcessingGroup = ReadStringArgument(factoryArgs, 2, "processingGroup") ?? "Update",
+            Source = MakeSpan(factory.GetLocation(), file, sourceSha, sourceText)
+        };
+
+        foreach (var call in chain)
+        {
+            var name = GetInvokedName(call);
+            var arguments = call.ArgumentList.Arguments;
+
+            switch (name)
+            {
+                case "State":
+                    if (arguments.Count == 0 || !TryGetString(arguments[0].Expression, out var stateName))
+                    {
+                        AddDiagnostic(diagnostics, "NonLiteralStateName", "State names must be string literals in the first extraction slice.", call, file, sourceSha, sourceText);
+                        break;
+                    }
+
+                    graph.States.Add(new FsmState
+                    {
+                        Name = stateName,
+                        OnEnter = CaptureExpression(arguments, 1, call, file, sourceSha, sourceText),
+                        OnUpdate = CaptureExpression(arguments, 2, call, file, sourceSha, sourceText),
+                        OnExit = CaptureExpression(arguments, 3, call, file, sourceSha, sourceText),
+                        Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
+                    });
+                    break;
+
+                case "WithInitialState":
+                    if (arguments.Count > 0 && TryGetString(arguments[0].Expression, out var initial))
+                        graph.InitialState = initial;
+                    else
+                        AddDiagnostic(diagnostics, "NonLiteralInitialState", "Initial state must be a string literal to be resolved.", call, file, sourceSha, sourceText);
+                    break;
+
+                case "WithProcessRate":
+                    if (arguments.Count > 0 && TryGetInt(arguments[0].Expression, out var rate))
+                        graph.ProcessRate = rate;
+                    else
+                        AddDiagnostic(diagnostics, "NonLiteralProcessRate", "Process rate is not a supported integer literal.", call, file, sourceSha, sourceText);
+                    break;
+
+                case "WithProcessingGroup":
+                    if (arguments.Count > 0 && TryGetString(arguments[0].Expression, out var group))
+                        graph.ProcessingGroup = group;
+                    else
+                        AddDiagnostic(diagnostics, "NonLiteralProcessingGroup", "Processing group must be a string literal to be resolved.", call, file, sourceSha, sourceText);
+                    break;
+
+                case "Transition":
+                    graph.Transitions.Add(ParseTransition(arguments, false, call, file, sourceSha, sourceText, diagnostics));
+                    break;
+
+                case "AnyTransition":
+                    graph.Transitions.Add(ParseTransition(arguments, true, call, file, sourceSha, sourceText, diagnostics));
+                    break;
+
+                case "BuildDefinition":
+                    break;
+
+                case "Build":
+                    AddDiagnostic(diagnostics, "UnsupportedBuildTerminal", "Build() is not treated as BuildDefinition(); this graph requires the explicit definition-building terminal.", call, file, sourceSha, sourceText);
+                    break;
+            }
+        }
+
+        if (graph.InitialState is null && graph.States.Count > 0)
+        {
+            graph.InitialState = graph.States[0].Name;
+            graph.InitialStateDerivedFrom = "FSM_API BuildDefinition default: first declared state";
+        }
+
+        if (graph.States.Count == 0)
+            diagnostics.Add(new ExtractionDiagnostic
+            {
+                Code = "NoLiteralStates",
+                Severity = "warning",
+                Message = "No literal State(...) declarations were extracted; no synthetic state was created.",
+                Source = graph.Source
+            });
+
+        var stateNames = graph.States.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var transition in graph.Transitions)
+        {
+            if (transition.From != "*" && transition.From is not null && !stateNames.Contains(transition.From))
+                diagnostics.Add(new ExtractionDiagnostic { Code = "UnknownTransitionSource", Severity = "warning", Message = $"Transition source '{transition.From}' is not a declared literal state.", Source = transition.Source });
+            if (transition.To is not null && !stateNames.Contains(transition.To))
+                diagnostics.Add(new ExtractionDiagnostic { Code = "UnknownTransitionTarget", Severity = "warning", Message = $"Transition target '{transition.To}' is not a declared literal state.", Source = transition.Source });
+        }
+
+        return graph;
+    }
+
+    private static FsmTransition ParseTransition(
+        SeparatedSyntaxList<ArgumentSyntax> arguments,
+        bool anyState,
+        InvocationExpressionSyntax call,
+        string file,
+        string sourceSha,
+        string sourceText,
+        List<ExtractionDiagnostic> diagnostics)
+    {
+        var from = anyState ? "*" : arguments.Count > 0 && TryGetString(arguments[0].Expression, out var fromName) ? fromName : null;
+        var targetIndex = anyState ? 0 : 1;
+        var conditionIndex = anyState ? 1 : 2;
+        var to = arguments.Count > targetIndex && TryGetString(arguments[targetIndex].Expression, out var toName) ? toName : null;
+
+        if (!anyState && arguments.Count > 0 && arguments[0].Expression.ToString().EndsWith("AnyStateIdentifier", StringComparison.Ordinal))
+        {
+            from = null;
+            AddDiagnostic(diagnostics, "UnresolvedAnyStateIdentifier", "FSM.AnyStateIdentifier is preserved as unresolved until the pinned FSM_API constant is resolved by semantic source analysis.", call, file, sourceSha, sourceText);
+        }
+        if (from is null && !anyState)
+            AddDiagnostic(diagnostics, "NonLiteralTransitionSource", "Transition source is not a supported string literal.", call, file, sourceSha, sourceText);
+        if (to is null)
+            AddDiagnostic(diagnostics, "NonLiteralTransitionTarget", "Transition target is not a supported string literal.", call, file, sourceSha, sourceText);
+
+        return new FsmTransition
+        {
+            From = from,
+            To = to,
+            IsAnyState = anyState,
+            Condition = CaptureExpression(arguments, conditionIndex, call, file, sourceSha, sourceText),
+            Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
+        };
+    }
+
+    private static string? CaptureExpression(SeparatedSyntaxList<ArgumentSyntax> arguments, int index,
+        InvocationExpressionSyntax call, string file, string sourceSha, string sourceText)
+    {
+        if (arguments.Count <= index) return null;
+        return arguments[index].Expression.ToString();
+    }
+
+    private static IReadOnlyList<InvocationExpressionSyntax> GetInvocationChain(InvocationExpressionSyntax terminal)
+    {
+        var chain = new List<InvocationExpressionSyntax>();
+        ExpressionSyntax? current = terminal;
+        while (current is InvocationExpressionSyntax invocation)
+        {
+            chain.Add(invocation);
+            current = invocation.Expression is MemberAccessExpressionSyntax member ? member.Expression : null;
+        }
+        chain.Reverse();
+        return chain;
+    }
+
+    private static string? GetInvokedName(InvocationExpressionSyntax invocation) =>
+        invocation.Expression switch
+        {
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText,
+            _ => null
+        };
+
+    private static string? ReadStringArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
+    {
+        var expression = FindArgument(args, position, name);
+        return expression is not null && TryGetString(expression, out var value) ? value : null;
+    }
+
+    private static int? ReadIntArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
+    {
+        var expression = FindArgument(args, position, name);
+        return expression is not null && TryGetInt(expression, out var value) ? value : null;
+    }
+
+    private static ExpressionSyntax? FindArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
+    {
+        var named = args.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == name);
+        return named?.Expression ?? (args.Count > position ? args[position].Expression : null);
+    }
+
+    private static bool TryGetString(ExpressionSyntax expression, out string value)
+    {
+        if (expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
+        {
+            value = literal.Token.ValueText;
+            return true;
+        }
+        value = "";
+        return false;
+    }
+
+    private static bool TryGetInt(ExpressionSyntax expression, out int value)
+    {
+        if (expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NumericLiteralExpression)
+            && int.TryParse(literal.Token.ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            return true;
+        value = 0;
+        return false;
+    }
+
+    private static void AddDiagnostic(List<ExtractionDiagnostic> diagnostics, string code, string message,
+        SyntaxNode node, string file, string sourceSha, string sourceText) =>
+        diagnostics.Add(new ExtractionDiagnostic
+        {
+            Code = code,
+            Severity = "warning",
+            Message = message,
+            Source = MakeSpan(node.GetLocation(), file, sourceSha, sourceText)
+        });
+
+    private static SourceSpan MakeSpan(Location location, string file, string sourceSha, string sourceText)
+    {
+        var span = location.GetLineSpan();
+        var start = span.StartLinePosition;
+        var end = span.EndLinePosition;
+        return new SourceSpan
+        {
+            File = file,
+            StartLine = start.Line + 1,
+            StartColumn = start.Character + 1,
+            EndLine = end.Line + 1,
+            EndColumn = end.Character + 1,
+            StartOffset = location.SourceSpan.Start,
+            Length = location.SourceSpan.Length,
+            SourceSha = sourceSha
+        };
+    }
+}
+
+internal sealed class ExtractionDocument
+{
+    public string SchemaVersion { get; init; } = "1";
+    public string SourceSha { get; init; } = "";
+    public List<FsmGraph> Machines { get; set; } = [];
+    public List<ExtractionDiagnostic> Diagnostics { get; set; } = [];
+}
+
+internal sealed class FsmGraph
+{
+    public string Name { get; set; } = "UnNamedFSM";
+    public int ProcessRate { get; set; }
+    public string ProcessingGroup { get; set; } = "Update";
+    public string? InitialState { get; set; }
+    public string? InitialStateDerivedFrom { get; set; }
+    public SourceSpan Source { get; set; } = new();
+    public List<FsmState> States { get; set; } = [];
+    public List<FsmTransition> Transitions { get; set; } = [];
+}
+
+internal sealed class FsmState
+{
+    public string Name { get; set; } = "";
+    public string? OnEnter { get; set; }
+    public string? OnUpdate { get; set; }
+    public string? OnExit { get; set; }
+    public SourceSpan Source { get; set; } = new();
+}
+
+internal sealed class FsmTransition
+{
+    public string? From { get; set; }
+    public string? To { get; set; }
+    public bool IsAnyState { get; set; }
+    public string? Condition { get; set; }
+    public SourceSpan Source { get; set; } = new();
+}
+
+internal sealed class ExtractionDiagnostic
+{
+    public string Code { get; set; } = "";
+    public string Severity { get; set; } = "warning";
+    public string Message { get; set; } = "";
+    public SourceSpan? Source { get; set; }
+}
+
+internal sealed class SourceSpan
+{
+    public string File { get; set; } = "";
+    public int StartLine { get; set; }
+    public int StartColumn { get; set; }
+    public int EndLine { get; set; }
+    public int EndColumn { get; set; }
+    public int StartOffset { get; set; }
+    public int Length { get; set; }
+    public string SourceSha { get; set; } = "";
 }
