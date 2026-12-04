@@ -9,6 +9,7 @@ internal static class MermaidGenerator
 {
     private const string FsmApiContractRepository = "TrentBest/FSM_API";
     private const string FsmApiContractSha = "7fd35ec00ad43762dc780f688f4c64a5f64fff31";
+    private const string FsmApiAnyStateIdentifierValue = "__ANY_STATE__";
 
     private static int Main(string[] args)
     {
@@ -232,13 +233,20 @@ internal static class MermaidGenerator
             SourceRepository = sourceRepository,
             SourceSha = sourceSha,
             ApiContractRepository = FsmApiContractRepository,
-            ApiContractSha = FsmApiContractSha
+            ApiContractSha = FsmApiContractSha,
+            ApiContractAnyStateIdentifierValue = FsmApiAnyStateIdentifierValue
         };
         var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 .Any(part => part is "bin" or "obj" or ".git"))
             .OrderBy(path => Path.GetRelativePath(sourceRoot, path), StringComparer.Ordinal)
             .ToArray();
+        var hasPotentialFsmShadow = files.Any(path =>
+        {
+            var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path).GetRoot();
+            return syntax.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
+                .Any(type => type.Identifier.ValueText == "FSM");
+        });
 
         foreach (var file in files)
         {
@@ -299,7 +307,7 @@ internal static class MermaidGenerator
                     continue;
                 }
 
-                var machine = ParseMachine(chain, relativePath, sourceSha, text, document.Diagnostics);
+                var machine = ParseMachine(chain, relativePath, sourceSha, text, document.Diagnostics, hasPotentialFsmShadow);
                 document.Machines.Add(machine);
             }
 
@@ -334,7 +342,8 @@ internal static class MermaidGenerator
         string file,
         string sourceSha,
         string sourceText,
-        List<ExtractionDiagnostic> diagnostics)
+        List<ExtractionDiagnostic> diagnostics,
+        bool hasPotentialFsmShadow)
     {
         var factory = chain.First(call => GetInvokedName(call) == "CreateFiniteStateMachine");
         var factoryArgs = factory.ArgumentList.Arguments;
@@ -392,11 +401,11 @@ internal static class MermaidGenerator
                     break;
 
                 case "Transition":
-                    graph.Transitions.Add(ParseTransition(arguments, false, call, file, sourceSha, sourceText, diagnostics));
+                    graph.Transitions.Add(ParseTransition(arguments, false, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow));
                     break;
 
                 case "AnyTransition":
-                    graph.Transitions.Add(ParseTransition(arguments, true, call, file, sourceSha, sourceText, diagnostics));
+                    graph.Transitions.Add(ParseTransition(arguments, true, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow));
                     break;
 
                 case "BuildDefinition":
@@ -453,17 +462,29 @@ internal static class MermaidGenerator
         string file,
         string sourceSha,
         string sourceText,
-        List<ExtractionDiagnostic> diagnostics)
+        List<ExtractionDiagnostic> diagnostics,
+        bool hasPotentialFsmShadow)
     {
         var from = anyState ? "*" : arguments.Count > 0 && TryGetString(arguments[0].Expression, out var fromName) ? fromName : null;
         var targetIndex = anyState ? 0 : 1;
         var conditionIndex = anyState ? 1 : 2;
         var to = arguments.Count > targetIndex && TryGetString(arguments[targetIndex].Expression, out var toName) ? toName : null;
 
-        if (!anyState && arguments.Count > 0 && arguments[0].Expression.ToString().EndsWith("AnyStateIdentifier", StringComparison.Ordinal))
+        if (!anyState && arguments.Count > 0 &&
+            IsPinnedFsmApiAnyStateIdentifier(arguments[0].Expression, call.SyntaxTree.GetRoot(), hasPotentialFsmShadow))
+        {
+            // The pinned FSM_API contract defines FSM.AnyStateIdentifier as "__ANY_STATE__".
+            // FSMBuilder routes that exact constant through its global any-state transition path.
+            from = "*";
+            anyState = true;
+        }
+        else if (!anyState && arguments.Count > 0 &&
+            arguments[0].Expression.ToString().EndsWith("AnyStateIdentifier", StringComparison.Ordinal))
         {
             from = null;
-            AddDiagnostic(diagnostics, "UnresolvedAnyStateIdentifier", "FSM.AnyStateIdentifier is preserved as unresolved until the pinned FSM_API constant is resolved by semantic source analysis.", call, file, sourceSha, sourceText);
+            AddDiagnostic(diagnostics, "UnresolvedAnyStateIdentifier",
+                "The expression resembles an any-state identifier but is not bound to the pinned FSM_API constant; it remains unresolved.",
+                call, file, sourceSha, sourceText);
         }
         if (from is null && !anyState)
             AddDiagnostic(diagnostics, "NonLiteralTransitionSource", "Transition source is not a supported string literal.", call, file, sourceSha, sourceText);
@@ -478,6 +499,26 @@ internal static class MermaidGenerator
             Condition = CaptureExpression(arguments, conditionIndex, call, file, sourceSha, sourceText),
             Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
         };
+    }
+
+    private static bool IsPinnedFsmApiAnyStateIdentifier(
+        ExpressionSyntax expression,
+        SyntaxNode sourceRoot,
+        bool hasPotentialFsmShadow)
+    {
+        const string fullyQualified = "TheSingularityWorkshop.FSM_API.FSM.AnyStateIdentifier";
+        var text = expression.ToString();
+        if (text == fullyQualified) return true;
+        if (text != "FSM.AnyStateIdentifier" || hasPotentialFsmShadow) return false;
+
+        var imports = sourceRoot.DescendantNodes().OfType<UsingDirectiveSyntax>();
+        var hasApiNamespaceImport = imports.Any(importDirective =>
+            importDirective.Alias is null &&
+            importDirective.Name?.ToString() == "TheSingularityWorkshop.FSM_API");
+        var hasFsmAlias = imports.Any(importDirective =>
+            importDirective.Alias?.Name.Identifier.ValueText == "FSM");
+
+        return hasApiNamespaceImport && !hasFsmAlias;
     }
 
     private static CapturedExpression? CaptureExpression(SeparatedSyntaxList<ArgumentSyntax> arguments, int index,
@@ -597,6 +638,7 @@ internal sealed class ExtractionDocument
     public string SourceSha { get; init; } = "";
     public string ApiContractRepository { get; init; } = "";
     public string ApiContractSha { get; init; } = "";
+    public string ApiContractAnyStateIdentifierValue { get; init; } = "";
     public List<FsmGraph> Machines { get; set; } = [];
     public List<ExtractionDiagnostic> Diagnostics { get; set; } = [];
 }
