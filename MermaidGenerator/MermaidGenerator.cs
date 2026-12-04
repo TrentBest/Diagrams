@@ -120,6 +120,8 @@ internal static class MermaidGenerator
         try
         {
             var fixture = """
+                using TheSingularityWorkshop.FSM_API;
+
                 internal static class Fixtures
                 {
                     static void Complete()
@@ -131,6 +133,7 @@ internal static class MermaidGenerator
                             .Transition("Red", "Green", context => true)
                             .Transition("Green", "Green", context => true)
                             .AnyTransition("Red", context => false)
+                            .Transition(FSM.AnyStateIdentifier, "Red", context => false)
                             .BuildDefinition();
                     }
 
@@ -166,11 +169,13 @@ internal static class MermaidGenerator
             if (machine.Name != "TrafficLight" || machine.States.Count != 2)
                 throw new InvalidOperationException("Traffic-light machine name or state extraction failed.");
             if (machine.InitialState != "Red") throw new InvalidOperationException("Initial-state extraction failed.");
-            if (machine.Transitions.Count != 3) throw new InvalidOperationException("Transition extraction failed.");
+            if (machine.Transitions.Count != 4) throw new InvalidOperationException("Transition extraction failed.");
             if (!machine.Transitions.Any(t => t.From == "Green" && t.To == "Green"))
                 throw new InvalidOperationException("Self-transition extraction failed.");
-            if (!machine.Transitions.Any(t => t.IsAnyState && t.From == "*" && t.To == "Red"))
-                throw new InvalidOperationException("Any-state transition extraction failed.");
+            if (machine.Transitions.Count(t => t.IsAnyState && t.From == "*" && t.To == "Red") != 2)
+                throw new InvalidOperationException("AnyTransition and pinned FSM.AnyStateIdentifier must normalize to the same any-state graph semantics.");
+            if (first.ApiContractAnyStateIdentifierValue != "__ANY_STATE__")
+                throw new InvalidOperationException("Pinned FSM_API any-state constant value was not recorded.");
             if (machine.Transitions.Any(t => t.Condition is null || t.Condition.Source.SourceSha != "0123456789abcdef0123456789abcdef01234567"))
                 throw new InvalidOperationException("Condition expressions must retain exact source provenance.");
             if (!first.Diagnostics.Any(d => d.Code == "IncompleteBuilderChain"))
@@ -185,7 +190,31 @@ internal static class MermaidGenerator
                 || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
                 throw new InvalidOperationException("Mermaid projection is missing expected graph/provenance content.");
 
-            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, expression provenance, unsupported paths, and deterministic output.");
+            var shadowRoot = Path.Combine(root, "shadow");
+            Directory.CreateDirectory(shadowRoot);
+            File.WriteAllText(Path.Combine(shadowRoot, "Shadowed.cs"), """
+                using TheSingularityWorkshop.FSM_API;
+                internal static class FSM { public const string AnyStateIdentifier = "not-the-pinned-value"; }
+                internal static class Shadowed
+                {
+                    static void Define()
+                    {
+                        FsmApi.Create.CreateFiniteStateMachine("Shadowed")
+                            .State("A", null, null, null)
+                            .State("B", null, null, null)
+                            .Transition(FSM.AnyStateIdentifier, "B", context => true)
+                            .BuildDefinition();
+                    }
+                }
+                """);
+            var shadowResult = Extract(shadowRoot, "TrentBest/Consumer", "abcdef0123456789abcdef0123456789abcdef01");
+            var shadowMachine = shadowResult.Machines.Single();
+            if (shadowMachine.Transitions.Single().IsAnyState || shadowMachine.Transitions.Single().From is not null)
+                throw new InvalidOperationException("A local FSM type shadow must not be misclassified as the pinned FSM_API constant.");
+            if (!shadowResult.Diagnostics.Any(d => d.Code == "UnresolvedAnyStateIdentifier"))
+                throw new InvalidOperationException("A shadowed any-state identifier must remain explicitly unresolved.");
+
+            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, pinned symbol resolution, expression provenance, unsupported paths, shadow rejection, and deterministic output.");
             return 0;
         }
         catch (Exception exception)
