@@ -110,7 +110,8 @@ internal static class MermaidGenerator
             .Replace("|", "#124;", StringComparison.Ordinal);
 
     private static string EscapeComment(string value) =>
-        value.Replace("\r", " ", StringComparison.Ordinal)
+        value.Replace("\r\n", " ", StringComparison.Ordinal)
+            .Replace("\r", " ", StringComparison.Ordinal)
             .Replace("\n", " ", StringComparison.Ordinal);
 
     private static int RunSelfTests()
