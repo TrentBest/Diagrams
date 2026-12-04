@@ -44,7 +44,8 @@ The consumer repository identity is recorded in the graph document and the full 
 - Extracts literal string-backed machine names, state names, processing metadata, initial state, `Transition(...)`, and `AnyTransition(...)`.
 - Uses the first declared state as the default initial state when no explicit initial state is present, matching the current FSM_API definition-building behavior.
 - Captures state callbacks and transition conditions as source text with expression-level source spans. It never executes them.
-- Reports helper-split/incomplete chains, integer-backed builders, unresolved `FSM.AnyStateIdentifier`, nonliteral arguments, parse errors, and unknown transition endpoints.
+- Resolves `FSM.AnyStateIdentifier` to the pinned FSM_API constant `__ANY_STATE__` only for the fully qualified API symbol or the imported API type when no local `FSM` type/alias shadows it. Other lookalike identifiers remain unresolved.
+- Reports helper-split/incomplete chains, integer-backed builders, ambiguous factory identities, unresolved any-state identifiers, nonliteral arguments, parse errors, and unknown transition endpoints.
 - Does not fabricate missing states or transitions. Unsupported information remains diagnostic/unresolved.
 
 GUI owns reusable generic source-analysis and renderer-neutral UML contracts; Diagrams owns FSM-specific extraction semantics. GUI.SVG is a renderer integration, not the source of truth for the FSM graph.
