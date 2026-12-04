@@ -17,3 +17,41 @@ graph TD
 	MyVR --> Domains
 	Domains --> Experiences
 ```
+
+## Source-derived FSM diagrams
+
+The `MermaidGenerator` project now analyzes C# source syntax with Roslyn. It does not load or execute an FSM_API assembly.
+
+Run it against a checked-out source tree and supply the exact commit SHA represented by that tree:
+
+```bash
+dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
+  --source-root ../path/to/fsm-api-source \
+  --source-sha <full-commit-sha> \
+  --output artifacts/fsm-graphs.json
+```
+
+The command writes:
+- `fsm-graphs.json`: renderer-neutral FSM graph data, source spans, captured inert expressions, and diagnostics.
+- `fsm-graphs.mmd`: a deterministic Mermaid projection of the extracted graph.
+
+The supplied SHA is copied to every provenance span. Callers are responsible for ensuring the source directory is an exact checkout of that SHA. Generated files are local outputs; the validation workflow does not commit or publish them.
+
+### Current extraction boundary
+
+- Supports inline fluent chains ending in `BuildDefinition()`.
+- Extracts literal string-backed machine names, state names, processing metadata, initial state, `Transition(...)`, and `AnyTransition(...)`.
+- Uses the first declared state as the default initial state when no explicit initial state is present, matching the current FSM_API definition-building behavior.
+- Captures state callbacks and transition conditions as source text with expression-level source spans. It never executes them.
+- Reports helper-split/incomplete chains, integer-backed builders, unresolved `FSM.AnyStateIdentifier`, nonliteral arguments, parse errors, and unknown transition endpoints.
+- Does not fabricate missing states or transitions. Unsupported information remains diagnostic/unresolved.
+
+GUI owns reusable generic source-analysis and renderer-neutral UML contracts; Diagrams owns FSM-specific extraction semantics. GUI.SVG is a renderer integration, not the source of truth for the FSM graph.
+
+Run the fixture suite with:
+
+```bash
+dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- --self-test
+```
+
+The repository validation workflow builds on .NET 10 and runs these fixture checks. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
