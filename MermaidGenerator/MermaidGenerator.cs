@@ -134,6 +134,7 @@ internal static class MermaidGenerator
                             .Transition(from: "Green", to: "Green", condition: context => true)
                             .AnyTransition(to: "Red", condition: context => false)
                             .Transition(from: FSM.AnyStateIdentifier, to: "Red", condition: context => false)
+                            .Transition(from: TheSingularityWorkshop.FSM_API.FSM.AnyStateIdentifier, to: "Red", condition: context => false)
                             .BuildDefinition();
 
                         FsmApi.Create.CreateFiniteStateMachine(processingGroup: "LateUpdate")
@@ -176,10 +177,10 @@ internal static class MermaidGenerator
             if (machine.Name != "TrafficLight" || machine.States.Count != 2)
                 throw new InvalidOperationException("Traffic-light machine name or state extraction failed.");
             if (machine.InitialState != "Red") throw new InvalidOperationException("Initial-state extraction failed.");
-            if (machine.Transitions.Count != 4) throw new InvalidOperationException("Transition extraction failed.");
+            if (machine.Transitions.Count != 5) throw new InvalidOperationException("Transition extraction failed.");
             if (!machine.Transitions.Any(t => t.From == "Green" && t.To == "Green"))
                 throw new InvalidOperationException("Self-transition extraction failed.");
-            if (machine.Transitions.Count(t => t.IsAnyState && t.From == "*" && t.To == "Red") != 2)
+            if (machine.Transitions.Count(t => t.IsAnyState && t.From == "*" && t.To == "Red") != 3)
                 throw new InvalidOperationException("AnyTransition and pinned FSM.AnyStateIdentifier must normalize to the same any-state graph semantics.");
             if (first.ApiContractAnyStateIdentifierValue != "__ANY_STATE__")
                 throw new InvalidOperationException("Pinned FSM_API any-state constant value was not recorded.");
@@ -548,7 +549,7 @@ internal static class MermaidGenerator
     {
         const string fullyQualified = "TheSingularityWorkshop.FSM_API.FSM.AnyStateIdentifier";
         var text = expression.ToString();
-        if (text == fullyQualified) return true;
+        if (text == fullyQualified) return !hasPotentialFsmShadow;
         if (text != "FSM.AnyStateIdentifier" || hasPotentialFsmShadow) return false;
 
         var imports = sourceRoot.DescendantNodes().OfType<UsingDirectiveSyntax>();
