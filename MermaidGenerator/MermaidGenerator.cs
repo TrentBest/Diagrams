@@ -29,10 +29,83 @@ internal static class MermaidGenerator
         };
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
         File.WriteAllText(outputPath, JsonSerializer.Serialize(graph, options) + Environment.NewLine);
+        var diagramPath = Path.ChangeExtension(outputPath, ".mmd");
+        File.WriteAllText(diagramPath, RenderMermaid(graph));
 
-        Console.WriteLine($"Wrote {graph.Machines.Count} FSM graph(s) and {graph.Diagnostics.Count} diagnostic(s) to {outputPath}");
+        Console.WriteLine($"Wrote {graph.Machines.Count} FSM graph(s), {graph.Diagnostics.Count} diagnostic(s), and Mermaid projection to {outputPath}");
         return graph.Diagnostics.Any(d => d.Severity == "error") ? 1 : 0;
     }
+
+    private static string RenderMermaid(ExtractionDocument document)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.AppendLine("flowchart TD");
+
+        for (var machineIndex = 0; machineIndex < document.Machines.Count; machineIndex++)
+        {
+            var machine = document.Machines[machineIndex];
+            var prefix = $"M{machineIndex}_";
+            builder.AppendLine($"  %% {EscapeComment(machine.Name)} | {EscapeComment(machine.Source.File)} | {machine.Source.SourceSha}");
+
+            if (machine.States.Count == 0)
+            {
+                builder.AppendLine($"  {prefix}EMPTY[\"No literal states extracted\"]");
+                continue;
+            }
+
+            for (var stateIndex = 0; stateIndex < machine.States.Count; stateIndex++)
+            {
+                var state = machine.States[stateIndex];
+                builder.AppendLine($"  {prefix}S{stateIndex}[\"{EscapeLabel(state.Name)}\"]");
+            }
+
+            var initialIndex = machine.States.FindIndex(state => state.Name == machine.InitialState);
+            if (initialIndex >= 0)
+            {
+                builder.AppendLine($"  {prefix}START(( )) --> {prefix}S{initialIndex}");
+            }
+
+            var anyStateUsed = false;
+            foreach (var transition in machine.Transitions)
+            {
+                var targetIndex = machine.States.FindIndex(state => state.Name == transition.To);
+                if (targetIndex < 0) continue;
+
+                string sourceId;
+                if (transition.IsAnyState && transition.From == "*")
+                {
+                    sourceId = $"{prefix}ANY";
+                    if (!anyStateUsed)
+                    {
+                        builder.AppendLine($"  {sourceId}[\"Any state\"]");
+                        anyStateUsed = true;
+                    }
+                }
+                else
+                {
+                    var sourceIndex = machine.States.FindIndex(state => state.Name == transition.From);
+                    if (sourceIndex < 0) continue;
+                    sourceId = $"{prefix}S{sourceIndex}";
+                }
+
+                var label = transition.Condition is null ? "" : $"|{EscapeLabel(transition.Condition.Text)}|";
+                builder.AppendLine($"  {sourceId} -->{label} {prefix}S{targetIndex}");
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static string EscapeLabel(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "#quot;", StringComparison.Ordinal)
+            .Replace("\\r", "", StringComparison.Ordinal)
+            .Replace("\\n", " ", StringComparison.Ordinal)
+            .Replace("|", "#124;", StringComparison.Ordinal);
+
+    private static string EscapeComment(string value) =>
+        value.Replace("\\r", " ", StringComparison.Ordinal)
+            .Replace("\\n", " ", StringComparison.Ordinal);
 
     private static bool TryReadArguments(string[] args, out string sourceRoot, out string sourceSha, out string outputPath)
     {
