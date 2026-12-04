@@ -234,7 +234,41 @@ internal static class MermaidGenerator
             if (!shadowResult.Diagnostics.Any(d => d.Code == "UnresolvedAnyStateIdentifier"))
                 throw new InvalidOperationException("A shadowed any-state identifier must remain explicitly unresolved.");
 
-            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, pinned symbol resolution, expression provenance, unsupported paths, shadow rejection, and deterministic output.");
+            var scopeRoot = Path.Combine(root, "scope");
+            Directory.CreateDirectory(scopeRoot);
+            File.WriteAllText(Path.Combine(scopeRoot, "ScopedImports.cs"), """
+                namespace ImportedNamespace
+                {
+                    using TheSingularityWorkshop.FSM_API;
+                }
+
+                namespace AliasNamespace
+                {
+                    using Api = TheSingularityWorkshop.FSM_API.FsmApi;
+                }
+
+                namespace UnrelatedNamespace
+                {
+                    internal static class Consumer
+                    {
+                        static void Define()
+                        {
+                            FsmApi.Create.CreateFiniteStateMachine("WrongNamespaceImport")
+                                .State("A", null, null, null)
+                                .BuildDefinition();
+
+                            Api.Create.CreateFiniteStateMachine("WrongAliasImport")
+                                .State("A", null, null, null)
+                                .BuildDefinition();
+                        }
+                    }
+                }
+                """);
+            var scopeResult = Extract(scopeRoot, "TrentBest/Consumer", "abcdef0123456789abcdef0123456789abcdef01");
+            if (scopeResult.Machines.Count != 0)
+                throw new InvalidOperationException("A namespace import or alias in a sibling namespace must not authorize an unrelated FSM factory call.");
+
+            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, scoped import resolution, pinned symbol resolution, expression provenance, unsupported paths, shadow rejection, and deterministic output.");
             return 0;
         }
         catch (Exception exception)
@@ -320,10 +354,10 @@ internal static class MermaidGenerator
             {
                 if (GetInvokedName(invocation) != "BuildDefinition") continue;
                 var chain = GetInvocationChain(invocation);
-                var factory = chain.FirstOrDefault(call => TryGetFsmApiFactoryKind(call, root, out _));
+                var factory = chain.FirstOrDefault(call => TryGetFsmApiFactoryKind(call, out _));
                 if (factory is null) continue;
 
-                TryGetFsmApiFactoryKind(factory, root, out var factoryKind);
+                TryGetFsmApiFactoryKind(factory, out var factoryKind);
                 completedFactories.Add(factory);
                 if (factoryKind == FsmApiFactoryKind.IntegerBacked)
                 {
@@ -375,7 +409,7 @@ internal static class MermaidGenerator
 
             foreach (var candidate in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
                          .Where(call => GetInvokedName(call) == "CreateFiniteStateMachine" &&
-                             !TryGetFsmApiFactoryKind(call, root, out _)))
+                             !TryGetFsmApiFactoryKind(call, out _)))
             {
                 var receiverType = GetFactoryTypeExpression(candidate);
                 if (receiverType?.EndsWith("FsmApi", StringComparison.OrdinalIgnoreCase) == true)
@@ -391,7 +425,7 @@ internal static class MermaidGenerator
             }
 
             foreach (var factory in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
-                         .Where(call => TryGetFsmApiFactoryKind(call, root, out _) && !completedFactories.Contains(call)))
+                         .Where(call => TryGetFsmApiFactoryKind(call, out _) && !completedFactories.Contains(call)))
             {
                 document.Diagnostics.Add(new ExtractionDiagnostic
                 {
@@ -431,7 +465,6 @@ internal static class MermaidGenerator
 
     private static bool TryGetFsmApiFactoryKind(
         InvocationExpressionSyntax invocation,
-        SyntaxNode sourceRoot,
         out FsmApiFactoryKind kind)
     {
         kind = FsmApiFactoryKind.StringBacked;
@@ -452,7 +485,7 @@ internal static class MermaidGenerator
             return true;
         }
 
-        var imports = sourceRoot.DescendantNodes().OfType<UsingDirectiveSyntax>().ToArray();
+        var imports = GetApplicableUsingDirectives(invocation).ToArray();
         var alias = imports.FirstOrDefault(directive =>
             directive.Alias?.Name.Identifier.ValueText == typeExpression);
         if (alias is not null)
@@ -479,6 +512,25 @@ internal static class MermaidGenerator
         if (hasStringNamespace == hasIntegerNamespace) return false;
         if (hasIntegerNamespace) kind = FsmApiFactoryKind.IntegerBacked;
         return true;
+    }
+
+    private static IReadOnlyList<UsingDirectiveSyntax> GetApplicableUsingDirectives(SyntaxNode node)
+    {
+        var root = node.SyntaxTree.GetRoot();
+        var imports = new List<UsingDirectiveSyntax>();
+
+        if (root is CompilationUnitSyntax compilationUnit)
+            imports.AddRange(compilationUnit.Usings);
+
+        // A namespace-scoped using applies only within its own namespace body.
+        // Do not let an import in a sibling namespace authorize this call.
+        var containingNamespace = node.AncestorsAndSelf()
+            .OfType<BaseNamespaceDeclarationSyntax>()
+            .FirstOrDefault();
+        if (containingNamespace is not null)
+            imports.AddRange(containingNamespace.Usings);
+
+        return imports;
     }
 
     private static FsmGraph ParseMachine(
@@ -619,7 +671,7 @@ internal static class MermaidGenerator
         var to = targetExpression is not null && TryGetString(targetExpression, out var toName) ? toName : null;
 
         if (!anyState && fromExpression is not null &&
-            IsPinnedFsmApiAnyStateIdentifier(fromExpression, call.SyntaxTree.GetRoot(), hasPotentialFsmShadow))
+            IsPinnedFsmApiAnyStateIdentifier(fromExpression, call, hasPotentialFsmShadow))
         {
             // The pinned FSM_API contract defines FSM.AnyStateIdentifier as "__ANY_STATE__".
             // FSMBuilder routes that exact constant through its global any-state transition path.
@@ -651,7 +703,7 @@ internal static class MermaidGenerator
 
     private static bool IsPinnedFsmApiAnyStateIdentifier(
         ExpressionSyntax expression,
-        SyntaxNode sourceRoot,
+        InvocationExpressionSyntax call,
         bool hasPotentialFsmShadow)
     {
         const string fullyQualified = "TheSingularityWorkshop.FSM_API.FSM.AnyStateIdentifier";
@@ -659,7 +711,7 @@ internal static class MermaidGenerator
         if (text == fullyQualified) return !hasPotentialFsmShadow;
         if (text != "FSM.AnyStateIdentifier" || hasPotentialFsmShadow) return false;
 
-        var imports = sourceRoot.DescendantNodes().OfType<UsingDirectiveSyntax>();
+        var imports = GetApplicableUsingDirectives(call);
         var hasApiNamespaceImport = imports.Any(importDirective =>
             importDirective.Alias is null &&
             importDirective.Name?.ToString() == "TheSingularityWorkshop.FSM_API");
