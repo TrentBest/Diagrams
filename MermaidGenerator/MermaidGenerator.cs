@@ -121,6 +121,7 @@ internal static class MermaidGenerator
         {
             var fixture = """
                 using TheSingularityWorkshop.FSM_API;
+                using IntegerFsmApi = TheSingularityWorkshop.FSM_API.IntegerBacked.FsmApi;
 
                 internal static class Fixtures
                 {
@@ -140,6 +141,10 @@ internal static class MermaidGenerator
                         FsmApi.Create.CreateFiniteStateMachine(processingGroup: "LateUpdate")
                             .State("Default", null, null, null)
                             .BuildDefinition();
+
+                        BotFsmApi.Create.CreateFiniteStateMachine("Wrapper")
+                            .State("Wrapped", null, null, null)
+                            .BuildDefinition();
                     }
 
                     static void SplitAcrossHelpers()
@@ -151,7 +156,7 @@ internal static class MermaidGenerator
 
                     static void IntegerBacked()
                     {
-                        FsmApi.Create.CreateFiniteStateMachine(42, 0, 0).BuildDefinition();
+                        IntegerFsmApi.Create.CreateFiniteStateMachine(42, 0, 0).BuildDefinition();
 
                         FsmApi.Create.CreateFiniteStateMachine("CoercedRate", -2, "Update")
                             .State("Idle", null, null, null)
@@ -166,7 +171,7 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 3) throw new InvalidOperationException("Expected three string-backed machines; the integer-backed builder must be excluded.");
+            if (first.Machines.Count != 3) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines; the integer-backed builder and custom wrapper must be excluded.");
             var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
             if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
             if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
@@ -308,10 +313,23 @@ internal static class MermaidGenerator
             {
                 if (GetInvokedName(invocation) != "BuildDefinition") continue;
                 var chain = GetInvocationChain(invocation);
-                var factory = chain.FirstOrDefault(call => GetInvokedName(call) == "CreateFiniteStateMachine");
+                var factory = chain.FirstOrDefault(call => TryGetFsmApiFactoryKind(call, root, out _));
                 if (factory is null) continue;
 
+                TryGetFsmApiFactoryKind(factory, root, out var factoryKind);
                 completedFactories.Add(factory);
+                if (factoryKind == FsmApiFactoryKind.IntegerBacked)
+                {
+                    document.Diagnostics.Add(new ExtractionDiagnostic
+                    {
+                        Code = "UnsupportedIntegerBackedBuilder",
+                        Severity = "warning",
+                        Message = "The pinned FSM_API integer-backed factory is recognized by its API type identity but is intentionally not extracted in this first slice.",
+                        Source = MakeSpan(factory.GetLocation(), relativePath, sourceSha, text)
+                    });
+                    continue;
+                }
+
                 var factoryArguments = factory.ArgumentList.Arguments;
                 var namedFsmId = factoryArguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmID");
                 var namedFsmName = factoryArguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.ValueText == "fsmName");
@@ -324,9 +342,9 @@ internal static class MermaidGenerator
                 {
                     document.Diagnostics.Add(new ExtractionDiagnostic
                     {
-                        Code = "UnsupportedIntegerBackedBuilder",
+                        Code = "UnresolvedFactoryIdentity",
                         Severity = "warning",
-                        Message = "The integer-backed FSM builder identity is recognized but intentionally not extracted in this first slice.",
+                        Message = "A non-string identity was supplied to the string-backed FSM_API factory. The extractor will not reinterpret an invalid or ambiguous call as another overload.",
                         Source = MakeSpan(factory.GetLocation(), relativePath, sourceSha, text)
                     });
                     continue;
@@ -349,7 +367,7 @@ internal static class MermaidGenerator
             }
 
             foreach (var factory in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
-                         .Where(call => GetInvokedName(call) == "CreateFiniteStateMachine" && !completedFactories.Contains(call)))
+                         .Where(call => TryGetFsmApiFactoryKind(call, root, out _) && !completedFactories.Contains(call)))
             {
                 document.Diagnostics.Add(new ExtractionDiagnostic
                 {
@@ -372,6 +390,64 @@ internal static class MermaidGenerator
             .ThenBy(d => d.Code, StringComparer.Ordinal)
             .ToList();
         return document;
+    }
+
+    private enum FsmApiFactoryKind
+    {
+        StringBacked,
+        IntegerBacked
+    }
+
+    private static bool TryGetFsmApiFactoryKind(
+        InvocationExpressionSyntax invocation,
+        SyntaxNode sourceRoot,
+        out FsmApiFactoryKind kind)
+    {
+        kind = FsmApiFactoryKind.StringBacked;
+        if (GetInvokedName(invocation) != "CreateFiniteStateMachine" ||
+            invocation.Expression is not MemberAccessExpressionSyntax factoryMember ||
+            factoryMember.Expression is not MemberAccessExpressionSyntax createMember ||
+            createMember.Name.Identifier.ValueText != "Create")
+            return false;
+
+        const string stringType = "TheSingularityWorkshop.FSM_API.FsmApi";
+        const string integerType = "TheSingularityWorkshop.FSM_API.IntegerBacked.FsmApi";
+        var typeExpression = createMember.Expression.ToString();
+
+        if (typeExpression == stringType) return true;
+        if (typeExpression == integerType)
+        {
+            kind = FsmApiFactoryKind.IntegerBacked;
+            return true;
+        }
+
+        var imports = sourceRoot.DescendantNodes().OfType<UsingDirectiveSyntax>().ToArray();
+        var alias = imports.FirstOrDefault(directive =>
+            directive.Alias?.Name.Identifier.ValueText == typeExpression);
+        if (alias is not null)
+        {
+            var target = alias.Name?.ToString();
+            if (target == stringType) return true;
+            if (target == integerType)
+            {
+                kind = FsmApiFactoryKind.IntegerBacked;
+                return true;
+            }
+            return false;
+        }
+
+        if (typeExpression != "FsmApi") return false;
+
+        var hasStringNamespace = imports.Any(directive =>
+            directive.Alias is null &&
+            directive.Name?.ToString() == "TheSingularityWorkshop.FSM_API");
+        var hasIntegerNamespace = imports.Any(directive =>
+            directive.Alias is null &&
+            directive.Name?.ToString() == "TheSingularityWorkshop.FSM_API.IntegerBacked");
+
+        if (hasStringNamespace == hasIntegerNamespace) return false;
+        if (hasIntegerNamespace) kind = FsmApiFactoryKind.IntegerBacked;
+        return true;
     }
 
     private static FsmGraph ParseMachine(
