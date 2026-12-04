@@ -195,6 +195,8 @@ internal static class MermaidGenerator
                 throw new InvalidOperationException("Helper-split builder must be reported as unresolved.");
             if (!first.Diagnostics.Any(d => d.Code == "UnsupportedIntegerBackedBuilder"))
                 throw new InvalidOperationException("Integer-backed builder must be explicitly unsupported.");
+            if (!first.Diagnostics.Any(d => d.Code == "UnrecognizedFsmApiWrapper"))
+                throw new InvalidOperationException("Custom FSM API wrappers must be reported rather than misclassified as the direct API.");
             if (serializedFirst != serializedSecond)
                 throw new InvalidOperationException("Extraction output is not deterministic.");
 
@@ -366,6 +368,23 @@ internal static class MermaidGenerator
                 document.Machines.Add(machine);
             }
 
+            foreach (var candidate in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                         .Where(call => GetInvokedName(call) == "CreateFiniteStateMachine" &&
+                             !TryGetFsmApiFactoryKind(call, root, out _)))
+            {
+                var receiverType = GetFactoryTypeExpression(candidate);
+                if (receiverType?.EndsWith("FsmApi", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    document.Diagnostics.Add(new ExtractionDiagnostic
+                    {
+                        Code = "UnrecognizedFsmApiWrapper",
+                        Severity = "warning",
+                        Message = $"FSM factory wrapper '{receiverType}' is not the pinned direct FSM_API type. Its builder semantics are not inferred in this extraction slice.",
+                        Source = MakeSpan(candidate.GetLocation(), relativePath, sourceSha, text)
+                    });
+                }
+            }
+
             foreach (var factory in root.DescendantNodes().OfType<InvocationExpressionSyntax>()
                          .Where(call => TryGetFsmApiFactoryKind(call, root, out _) && !completedFactories.Contains(call)))
             {
@@ -391,6 +410,13 @@ internal static class MermaidGenerator
             .ToList();
         return document;
     }
+
+    private static string? GetFactoryTypeExpression(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax factoryMember &&
+        factoryMember.Expression is MemberAccessExpressionSyntax createMember &&
+        createMember.Name.Identifier.ValueText == "Create"
+            ? createMember.Expression.ToString()
+            : null;
 
     private enum FsmApiFactoryKind
     {
