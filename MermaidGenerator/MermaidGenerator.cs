@@ -233,6 +233,20 @@ internal static class MermaidGenerator
                         CSharpSyntaxTree.ParseText(fixture), CSharpSyntaxTree.ParseText(fixture).GetRoot(), "Fixtures.cs")]),
                     out _))
                 throw new InvalidOperationException("Cyclic constant aliases must not receive provenance.");
+            var ambiguousSourceText = """
+                internal static class FirstStateCatalog { public const string SharedState = "First"; }
+                internal static class SecondStateCatalog { public const string SharedState = "Second"; }
+                """;
+            var ambiguousTree = CSharpSyntaxTree.ParseText(ambiguousSourceText);
+            var ambiguousIndex = BuildStringConstantIndex([
+                new ParsedSourceFile(ambiguousSourceText, ambiguousTree, ambiguousTree.GetRoot(), "Ambiguous.cs")
+            ]);
+            if (TryGetConstantResolution(
+                    SyntaxFactory.ParseExpression("SharedState"),
+                    SyntaxFactory.ParseStatement("void Probe() { }"),
+                    "Ambiguous.cs", "0123456789abcdef0123456789abcdef01234567",
+                    ambiguousSourceText, ambiguousIndex, out _))
+                throw new InvalidOperationException("Ambiguous constant declarations must not receive provenance.");
             if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 2 ||
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
