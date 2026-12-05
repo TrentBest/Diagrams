@@ -100,7 +100,17 @@ internal static class MermaidGenerator
                 var unresolvedId = $"{prefix}UNRESOLVED{transitionIndex}";
                 var sourceName = sourceIsAnyState ? "Any state" : transition.From ?? "?";
                 var targetName = transition.To ?? "?";
-                builder.AppendLine($"  {unresolvedId}[\"Unresolved transition: {EscapeLabel(sourceName)} → {EscapeLabel(targetName)}\"]");
+                var transitionDiagnostics = document.Diagnostics
+                    .Where(diagnostic => SameSourceSpan(diagnostic.Source, transition.Source))
+                    .Select(diagnostic => diagnostic.Code)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(code => code, StringComparer.Ordinal)
+                    .ToArray();
+                var sourceLocation = $"{transition.Source.File}:{transition.Source.StartLine}:{transition.Source.StartColumn}";
+                var evidenceDetails = transitionDiagnostics.Length == 0
+                    ? $"Source: {sourceLocation}"
+                    : $"Diagnostics: {string.Join(", ", transitionDiagnostics)} | Source: {sourceLocation}";
+                builder.AppendLine($"  {unresolvedId}[\"Unresolved transition: {EscapeLabel(sourceName)} → {EscapeLabel(targetName)} | {EscapeLabel(evidenceDetails)}\"]");
                 builder.AppendLine($"  class {unresolvedId} unresolved");
                 if (sourceId is not null)
                     builder.AppendLine($"  {sourceId} -.->{label} {unresolvedId}");
@@ -117,6 +127,13 @@ internal static class MermaidGenerator
 
         return builder.ToString();
     }
+
+    private static bool SameSourceSpan(SourceSpan? left, SourceSpan right) =>
+        left is not null &&
+        left.SourceSha == right.SourceSha &&
+        left.File == right.File &&
+        left.StartOffset == right.StartOffset &&
+        left.Length == right.Length;
 
     private static string EscapeLabel(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)
@@ -311,8 +328,10 @@ internal static class MermaidGenerator
                 throw new InvalidOperationException("Mermaid projection is missing expected graph/provenance content.");
             if (!mermaid.Contains("UNRESOLVED", StringComparison.Ordinal) ||
                 !mermaid.Contains("Unresolved transition: Waiting → Missing", StringComparison.Ordinal) ||
+                !mermaid.Contains("Diagnostics: UnknownTransitionTarget", StringComparison.Ordinal) ||
+                !mermaid.Contains("Source: Fixtures.cs:", StringComparison.Ordinal) ||
                 !mermaid.Contains("classDef unresolved", StringComparison.Ordinal))
-                throw new InvalidOperationException("Transitions with undeclared endpoints must remain visible as explicitly unresolved Mermaid evidence.");
+                throw new InvalidOperationException("Unresolved Mermaid evidence must retain its exact diagnostic code and source location.");
 
             if (EscapeLabel("line\r\nbreak") != "line break" ||
                 EscapeComment("line\r\nbreak") != "line break")
