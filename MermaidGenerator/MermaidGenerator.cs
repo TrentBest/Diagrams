@@ -343,29 +343,32 @@ internal static class MermaidGenerator
             ApiContractSha = FsmApiContractSha,
             ApiContractAnyStateIdentifierValue = FsmApiAnyStateIdentifierValue
         };
-        var files = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+        // Read and parse each source file once. Reusing this immutable snapshot avoids
+        // repeated disk I/O and Roslyn parsing during global symbol-boundary checks.
+        var sources = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 .Any(part => part is "bin" or "obj" or ".git"))
             .OrderBy(path => Path.GetRelativePath(sourceRoot, path), StringComparer.Ordinal)
+            .Select(path =>
+            {
+                var text = File.ReadAllText(path);
+                var tree = CSharpSyntaxTree.ParseText(text, path: path);
+                var relativePath = Path.GetRelativePath(sourceRoot, path).Replace(Path.DirectorySeparatorChar, '/');
+                return new ParsedSourceFile(text, tree, tree.GetRoot(), relativePath);
+            })
             .ToArray();
-        var hasPotentialFsmShadow = files.Any(path =>
-        {
-            var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path).GetRoot();
-            return syntax.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
-                .Any(type => type.Identifier.ValueText == "FSM");
-        });
-        var hasPinnedBotFsmApiAnyStateIdentifier = files.Any(path =>
-        {
-            var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path).GetRoot();
-            return HasPinnedBotFsmApiAnyStateIdentifier(syntax);
-        });
+        var hasPotentialFsmShadow = sources.Any(source =>
+            source.Root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
+                .Any(type => type.Identifier.ValueText == "FSM"));
+        var hasPinnedBotFsmApiAnyStateIdentifier = sources.Any(source =>
+            HasPinnedBotFsmApiAnyStateIdentifier(source.Root));
 
-        foreach (var file in files)
+        foreach (var source in sources)
         {
-            var text = File.ReadAllText(file);
-            var tree = CSharpSyntaxTree.ParseText(text, path: file);
-            var root = tree.GetRoot();
-            var relativePath = Path.GetRelativePath(sourceRoot, file).Replace(Path.DirectorySeparatorChar, '/');
+            var text = source.Text;
+            var tree = source.Tree;
+            var root = source.Root;
+            var relativePath = source.RelativePath;
 
             foreach (var error in tree.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
             {
@@ -925,6 +928,8 @@ internal static class MermaidGenerator
         };
     }
 }
+
+internal sealed record ParsedSourceFile(string Text, SyntaxTree Tree, SyntaxNode Root, string RelativePath);
 
 internal sealed class ExtractionDocument
 {
