@@ -348,7 +348,7 @@ internal static class MermaidGenerator
                 !mermaid.Contains("Unresolved transition: ? → Known", StringComparison.Ordinal) ||
                 !mermaid.Contains("Diagnostics: NonLiteralTransitionSource", StringComparison.Ordinal) ||
                 !mermaid.Contains("Source: Fixtures.cs:", StringComparison.Ordinal) ||
-                !mermaid.Contains("M5_S0 -.-> M5_UNRESOLVED0", StringComparison.Ordinal) ||
+                !mermaid.Contains("M5_UNRESOLVED0 -.-> M5_S0", StringComparison.Ordinal) ||
                 !mermaid.Contains("classDef unresolved", StringComparison.Ordinal))
                 throw new InvalidOperationException("Unresolved Mermaid evidence must retain exact diagnostic codes/source locations and link only to the known endpoint.");
 
