@@ -292,7 +292,7 @@ internal static class MermaidGenerator
             if (scopeResult.Machines.Count != 0)
                 throw new InvalidOperationException("A namespace import or alias in a sibling namespace must not authorize an unrelated FSM factory call.");
 
-            Console.WriteLine("PASS: literal states, initial state, directed/self/any-state transitions, scoped import resolution, pinned symbol resolution, expression provenance, unsupported paths, shadow rejection, and deterministic output.");
+            Console.WriteLine("PASS: direct string FSMs, BotFsmApi integer adapter, named transitions, pinned adapter any-state mapping, scoped imports, provenance, unsupported paths, shadow rejection, and deterministic output.");
             return 0;
         }
         catch (Exception exception)
