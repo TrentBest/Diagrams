@@ -39,18 +39,21 @@ jobs:
       - name: Run source-extractor fixture tests
         run: dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release --no-build -- --self-test
 
-      - name: Checkout pinned SingularityBot consumer source
+      - name: Checkout pinned SingularityBot production source
         uses: actions/checkout@v4
         with:
           repository: TrentBest/TheSingularityWorkshop.SingularityBot
           ref: 7f2c1f44e0666ef56c70ccf24e4715382197b2eb
           path: consumer
+          sparse-checkout: |
+            src/SingularityBot
+          sparse-checkout-cone-mode: true
           persist-credentials: false
 
       - name: Extract real SingularityBot FSMs
         run: |
           dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release --no-build -- \
-            --source-root consumer \
+            --source-root consumer/src/SingularityBot \
             --source-repository TrentBest/TheSingularityWorkshop.SingularityBot \
             --source-sha 7f2c1f44e0666ef56c70ccf24e4715382197b2eb \
             --output "$RUNNER_TEMP/singularitybot-fsm-graphs.json"
