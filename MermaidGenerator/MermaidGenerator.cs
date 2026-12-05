@@ -132,6 +132,8 @@ internal static class MermaidGenerator
                     private const string WrapperRunningState = "Running";
                     private const string WrapperProcessingGroupAlias = SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup;
                     private const string WrapperProcessingGroup = WrapperProcessingGroupAlias;
+                    private const string CyclicStateA = CyclicStateB;
+                    private const string CyclicStateB = CyclicStateA;
 
                     static void Complete()
                     {
@@ -223,6 +225,14 @@ internal static class MermaidGenerator
                 groupProvenance.UseSite.File != "Fixtures.cs" ||
                 groupProvenance.Declarations.Any(declaration => declaration.Source.File != "Fixtures.cs"))
                 throw new InvalidOperationException("Transitive constant provenance must retain the exact use site and ordered declaration chain.");
+            if (TryGetConstantResolution(
+                    SyntaxFactory.ParseExpression("CyclicStateA"),
+                    SyntaxFactory.ParseStatement("void Probe() { }"),
+                    "Fixtures.cs", "0123456789abcdef0123456789abcdef01234567", fixture,
+                    BuildStringConstantIndex([new ParsedSourceFile(fixture,
+                        CSharpSyntaxTree.ParseText(fixture), CSharpSyntaxTree.ParseText(fixture).GetRoot(), "Fixtures.cs")]),
+                    out _))
+                throw new InvalidOperationException("Cyclic constant aliases must not receive provenance.");
             if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 2 ||
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
@@ -848,6 +858,9 @@ internal static class MermaidGenerator
                         break;
                     }
 
+                    if (TryGetConstantResolution(stateNameExpression!, call, file, sourceSha, sourceText, stringConstants, out var stateResolution))
+                        graph.ConstantResolutions.Add(stateResolution);
+
                     graph.States.Add(new FsmState
                     {
                         Name = stateName,
@@ -860,7 +873,11 @@ internal static class MermaidGenerator
 
                 case "WithInitialState":
                     if (FindArgument(arguments, 0, "stateName") is { } initialExpression && TryGetString(initialExpression, call, stringConstants, out var initial))
+                    {
                         graph.InitialState = initial;
+                        if (TryGetConstantResolution(initialExpression, call, file, sourceSha, sourceText, stringConstants, out var initialResolution))
+                            graph.ConstantResolutions.Add(initialResolution);
+                    }
                     else
                         AddDiagnostic(diagnostics, "NonLiteralInitialState", "Initial state must be a string literal to be resolved.", call, file, sourceSha, sourceText);
                     break;
@@ -880,11 +897,11 @@ internal static class MermaidGenerator
                     break;
 
                 case "Transition":
-                    graph.Transitions.Add(ParseTransition(arguments, false, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants));
+                    graph.Transitions.Add(ParseTransition(arguments, false, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants, graph.ConstantResolutions));
                     break;
 
                 case "AnyTransition":
-                    graph.Transitions.Add(ParseTransition(arguments, true, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants));
+                    graph.Transitions.Add(ParseTransition(arguments, true, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants, graph.ConstantResolutions));
                     break;
 
                 case "BuildDefinition":
@@ -945,7 +962,8 @@ internal static class MermaidGenerator
         List<ExtractionDiagnostic> diagnostics,
         bool hasPotentialFsmShadow,
         bool hasPinnedBotFsmApiAnyStateIdentifier,
-        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants)
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants,
+        List<StringConstantResolution> constantResolutions)
     {
         var fromArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "fromState" : "from";
         var toArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "toState" : "to";
@@ -956,6 +974,13 @@ internal static class MermaidGenerator
         var condition = CaptureExpression(arguments, conditionIndex, "condition", file, sourceSha, sourceText);
         var from = anyState ? "*" : fromExpression is not null && TryGetString(fromExpression, call, stringConstants, out var fromName) ? fromName : null;
         var to = targetExpression is not null && TryGetString(targetExpression, call, stringConstants, out var toName) ? toName : null;
+
+        if (fromExpression is not null &&
+            TryGetConstantResolution(fromExpression, call, file, sourceSha, sourceText, stringConstants, out var fromResolution))
+            constantResolutions.Add(fromResolution);
+        if (targetExpression is not null &&
+            TryGetConstantResolution(targetExpression, call, file, sourceSha, sourceText, stringConstants, out var toResolution))
+            constantResolutions.Add(toResolution);
 
         if (!anyState && fromExpression is not null &&
             (factoryKind == FsmApiFactoryKind.BotIntegerAdapter
