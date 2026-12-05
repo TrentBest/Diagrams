@@ -110,6 +110,7 @@ internal static class MermaidGenerator
         }
 
         if (document.Machines.Any(machine => machine.Transitions.Any(transition =>
+            !(transition.IsAnyState && transition.From == "*") &&
             machine.States.FindIndex(state => state.Name == transition.From) < 0 ||
             machine.States.FindIndex(state => state.Name == transition.To) < 0)))
             builder.AppendLine("  classDef unresolved stroke-dasharray: 5 5,stroke-width: 2px");
@@ -270,7 +271,7 @@ internal static class MermaidGenerator
             var stateAndTransitionProvenance = wrapper.ConstantResolutions
                 .Where(resolution => resolution.Expression is "WrapperWaitingState" or "WrapperRunningState")
                 .ToList();
-            if (stateAndTransitionProvenance.Count != 6 ||
+            if (stateAndTransitionProvenance.Count != 7 ||
                 stateAndTransitionProvenance.Any(resolution =>
                     resolution.UseSite.File != "Fixtures.cs" ||
                     resolution.Declarations.Count != 1 ||
