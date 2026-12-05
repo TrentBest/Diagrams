@@ -54,10 +54,7 @@ internal static class MermaidGenerator
             builder.AppendLine($"  %% {EscapeComment(machine.Name)} | {EscapeComment(machine.Source.File)} | {machine.Source.SourceSha}");
 
             if (machine.States.Count == 0)
-            {
                 builder.AppendLine($"  {prefix}EMPTY[\"No literal states extracted\"]");
-                continue;
-            }
 
             for (var stateIndex = 0; stateIndex < machine.States.Count; stateIndex++)
             {
@@ -67,18 +64,20 @@ internal static class MermaidGenerator
 
             var initialIndex = machine.States.FindIndex(state => state.Name == machine.InitialState);
             if (initialIndex >= 0)
-            {
                 builder.AppendLine($"  {prefix}START(( )) --> {prefix}S{initialIndex}");
-            }
 
             var anyStateUsed = false;
-            foreach (var transition in machine.Transitions)
+            for (var transitionIndex = 0; transitionIndex < machine.Transitions.Count; transitionIndex++)
             {
+                var transition = machine.Transitions[transitionIndex];
+                var sourceIndex = transition.IsAnyState && transition.From == "*"
+                    ? -1
+                    : machine.States.FindIndex(state => state.Name == transition.From);
                 var targetIndex = machine.States.FindIndex(state => state.Name == transition.To);
-                if (targetIndex < 0) continue;
+                var sourceIsAnyState = transition.IsAnyState && transition.From == "*";
 
-                string sourceId;
-                if (transition.IsAnyState && transition.From == "*")
+                string? sourceId = null;
+                if (sourceIsAnyState)
                 {
                     sourceId = $"{prefix}ANY";
                     if (!anyStateUsed)
@@ -87,17 +86,33 @@ internal static class MermaidGenerator
                         anyStateUsed = true;
                     }
                 }
-                else
-                {
-                    var sourceIndex = machine.States.FindIndex(state => state.Name == transition.From);
-                    if (sourceIndex < 0) continue;
+                else if (sourceIndex >= 0)
                     sourceId = $"{prefix}S{sourceIndex}";
-                }
 
                 var label = transition.Condition is null ? "" : $"|{EscapeLabel(transition.Condition.Text)}|";
-                builder.AppendLine($"  {sourceId} -->{label} {prefix}S{targetIndex}");
+                if (sourceId is not null && targetIndex >= 0)
+                {
+                    builder.AppendLine($"  {sourceId} -->{label} {prefix}S{targetIndex}");
+                    continue;
+                }
+
+                // Keep incomplete evidence visible without inventing a state or a verified edge.
+                var unresolvedId = $"{prefix}UNRESOLVED{transitionIndex}";
+                var sourceName = sourceIsAnyState ? "Any state" : transition.From ?? "?";
+                var targetName = transition.To ?? "?";
+                builder.AppendLine($"  {unresolvedId}[\"Unresolved transition: {EscapeLabel(sourceName)} → {EscapeLabel(targetName)}\"]");
+                builder.AppendLine($"  class {unresolvedId} unresolved");
+                if (sourceId is not null)
+                    builder.AppendLine($"  {sourceId} -.->{label} {unresolvedId}");
+                else if (targetIndex >= 0)
+                    builder.AppendLine($"  {unresolvedId} -.-> {prefix}S{targetIndex}");
             }
         }
+
+        if (document.Machines.Any(machine => machine.Transitions.Any(transition =>
+            machine.States.FindIndex(state => state.Name == transition.From) < 0 ||
+            machine.States.FindIndex(state => state.Name == transition.To) < 0)))
+            builder.AppendLine("  classDef unresolved stroke-dasharray: 5 5,stroke-width: 2px");
 
         return builder.ToString();
     }
@@ -157,6 +172,7 @@ internal static class MermaidGenerator
                             .State(WrapperRunningState, null, null, null)
                             .WithInitialState(WrapperWaitingState)
                             .Transition(fromState: WrapperWaitingState, toState: WrapperRunningState, condition: context => true)
+                            .Transition(fromState: WrapperWaitingState, toState: "Missing", condition: context => true)
                             .Transition(BotFsmApi.AnyStateIdentifier, WrapperWaitingState, condition: context => false)
                             .BuildDefinition();
 
@@ -247,7 +263,7 @@ internal static class MermaidGenerator
                     "Ambiguous.cs", "0123456789abcdef0123456789abcdef01234567",
                     ambiguousSourceText, ambiguousIndex, out _))
                 throw new InvalidOperationException("Ambiguous constant declarations must not receive provenance.");
-            if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 2 ||
+            if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 3 ||
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
                 throw new InvalidOperationException("The BotFsmApi adapter's string-named state and transition contract was not extracted faithfully.");
@@ -292,6 +308,10 @@ internal static class MermaidGenerator
             if (!mermaid.Contains("Any state", StringComparison.Ordinal)
                 || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
                 throw new InvalidOperationException("Mermaid projection is missing expected graph/provenance content.");
+            if (!mermaid.Contains("UNRESOLVED", StringComparison.Ordinal) ||
+                !mermaid.Contains("Unresolved transition: Waiting → Missing", StringComparison.Ordinal) ||
+                !mermaid.Contains("classDef unresolved", StringComparison.Ordinal))
+                throw new InvalidOperationException("Transitions with undeclared endpoints must remain visible as explicitly unresolved Mermaid evidence.");
 
             if (EscapeLabel("line\r\nbreak") != "line break" ||
                 EscapeComment("line\r\nbreak") != "line break")
