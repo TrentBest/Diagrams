@@ -237,6 +237,16 @@ internal static class MermaidGenerator
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
                 throw new InvalidOperationException("The BotFsmApi adapter's string-named state and transition contract was not extracted faithfully.");
+            var stateAndTransitionProvenance = wrapper.ConstantResolutions
+                .Where(resolution => resolution.Expression is "WrapperWaitingState" or "WrapperRunningState")
+                .ToList();
+            if (stateAndTransitionProvenance.Count != 6 ||
+                stateAndTransitionProvenance.Any(resolution =>
+                    resolution.UseSite.File != "Fixtures.cs" ||
+                    resolution.Declarations.Count != 1 ||
+                    resolution.Declarations[0].QualifiedName is not
+                        ("Fixtures.WrapperWaitingState" or "Fixtures.WrapperRunningState")))
+                throw new InvalidOperationException("State declarations, initial-state selection, and transition endpoints must retain their use sites and declaration provenance.");
             var dynamicGroup = first.Machines.Single(candidate => candidate.Name == "DynamicGroup");
             if (dynamicGroup.ProcessingGroup != "Unresolved" || !first.Diagnostics.Any(diagnostic => diagnostic.Code == "NonLiteralProcessingGroup"))
                 throw new InvalidOperationException("A runtime processing-group expression must remain explicitly unresolved rather than defaulting to Update.");
