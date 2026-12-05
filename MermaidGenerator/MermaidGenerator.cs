@@ -593,6 +593,7 @@ internal static class MermaidGenerator
     private static bool TryGetConstantResolution(
         ExpressionSyntax expression,
         SyntaxNode context,
+        string file,
         string sourceSha,
         string sourceText,
         IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants,
@@ -614,7 +615,7 @@ internal static class MermaidGenerator
             resolution = new StringConstantResolution(
                 expression.ToString(),
                 value,
-                MakeSpan(expression.GetLocation(), context.SyntaxTree.FilePath, sourceSha, sourceText),
+                MakeSpan(expression.GetLocation(), file, sourceSha, sourceText),
                 declarations);
             return true;
         }
@@ -824,11 +825,11 @@ internal static class MermaidGenerator
         };
 
         var fsmNameExpression = FindArgument(factoryArgs, 0, "fsmName");
-        if (fsmNameExpression is not null && TryGetConstantResolution(fsmNameExpression, factory, sourceSha, sourceText, stringConstants, out var nameResolution))
+        if (fsmNameExpression is not null && TryGetConstantResolution(fsmNameExpression, factory, file, sourceSha, sourceText, stringConstants, out var nameResolution))
             graph.ConstantResolutions.Add(nameResolution);
 
         var processingGroupExpression = FindArgument(factoryArgs, 2, "processingGroup");
-        if (processingGroupExpression is not null && TryGetConstantResolution(processingGroupExpression, factory, sourceSha, sourceText, stringConstants, out var groupResolution))
+        if (processingGroupExpression is not null && TryGetConstantResolution(processingGroupExpression, factory, file, sourceSha, sourceText, stringConstants, out var groupResolution))
             graph.ConstantResolutions.Add(groupResolution);
 
         foreach (var call in chain)
