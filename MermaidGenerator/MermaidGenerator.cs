@@ -127,6 +127,10 @@ internal static class MermaidGenerator
 
                 internal static class Fixtures
                 {
+                    private const string WrapperFsmName = "Wrapper";
+                    private const string WrapperWaitingState = "Waiting";
+                    private const string WrapperRunningState = "Running";
+
                     static void Complete()
                     {
                         FsmApi.Create.CreateFiniteStateMachine(fsmName: "TrafficLight", processRate: -1, processingGroup: "Update")
@@ -144,12 +148,12 @@ internal static class MermaidGenerator
                             .State("Default", null, null, null)
                             .BuildDefinition();
 
-                        BotFsmApi.Create.CreateFiniteStateMachine("Wrapper", processRate: -1, processingGroup: "AI")
-                            .State("Waiting", null, null, null)
-                            .State("Running", null, null, null)
-                            .WithInitialState("Waiting")
-                            .Transition(fromState: "Waiting", toState: "Running", condition: context => true)
-                            .Transition(BotFsmApi.AnyStateIdentifier, "Waiting", condition: context => false)
+                        BotFsmApi.Create.CreateFiniteStateMachine(WrapperFsmName, processRate: -1, processingGroup: SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup)
+                            .State(WrapperWaitingState, null, null, null)
+                            .State(WrapperRunningState, null, null, null)
+                            .WithInitialState(WrapperWaitingState)
+                            .Transition(fromState: WrapperWaitingState, toState: WrapperRunningState, condition: context => true)
+                            .Transition(BotFsmApi.AnyStateIdentifier, WrapperWaitingState, condition: context => false)
                             .BuildDefinition();
 
                         MysteryFsmApi.Create.CreateFiniteStateMachine("Unrecognized")
@@ -172,6 +176,13 @@ internal static class MermaidGenerator
                             .State("Idle", null, null, null)
                             .BuildDefinition();
                     }
+
+                    static void DynamicProcessingGroup(string groupName)
+                    {
+                        BotFsmApi.Create.CreateFiniteStateMachine("DynamicGroup", processingGroup: groupName)
+                            .State("Idle", null, null, null)
+                            .BuildDefinition();
+                    }
                 }
 
                 namespace SingularityBot.Behavior
@@ -179,6 +190,11 @@ internal static class MermaidGenerator
                     public static class BotFsmApi
                     {
                         public const string AnyStateIdentifier = "__ANY_STATE__";
+                    }
+
+                    public static class UnitBehaviorCatalog
+                    {
+                        public const string ProductionProcessingGroup = "AI";
                     }
                 }
                 """;
@@ -189,7 +205,7 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 4) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines plus the explicitly identified BotFsmApi integer adapter; the raw integer builder and unknown wrapper must be excluded.");
+            if (first.Machines.Count != 5) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines, one BotFsmApi integer adapter, and one explicitly unresolved dynamic-group adapter; the raw integer builder and unknown wrapper must be excluded.");
             var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
             if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
             if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
@@ -201,6 +217,9 @@ internal static class MermaidGenerator
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
                 throw new InvalidOperationException("The BotFsmApi adapter's string-named state and transition contract was not extracted faithfully.");
+            var dynamicGroup = first.Machines.Single(candidate => candidate.Name == "DynamicGroup");
+            if (dynamicGroup.ProcessingGroup != "Unresolved" || !first.Diagnostics.Any(diagnostic => diagnostic.Code == "NonLiteralProcessingGroup"))
+                throw new InvalidOperationException("A runtime processing-group expression must remain explicitly unresolved rather than defaulting to Update.");
             var defaults = first.Machines.Single(candidate => candidate.ProcessingGroup == "LateUpdate");
             if (defaults.Name != "UnNamedFSM" || defaults.ProcessRate != 0)
                 throw new InvalidOperationException("Named factory arguments must not be mistaken for omitted positional arguments.");
@@ -357,6 +376,7 @@ internal static class MermaidGenerator
                 return new ParsedSourceFile(text, tree, tree.GetRoot(), relativePath);
             })
             .ToArray();
+        var stringConstants = BuildStringConstantIndex(sources);
         var hasPotentialFsmShadow = sources.Any(source =>
             source.Root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
                 .Any(type => type.Identifier.ValueText == "FSM"));
@@ -423,7 +443,7 @@ internal static class MermaidGenerator
                     continue;
                 }
 
-                if (identityArgument is not null && !TryGetString(identityArgument.Expression, out _))
+                if (identityArgument is not null && !TryGetString(identityArgument.Expression, invocation, stringConstants, out _))
                 {
                     document.Diagnostics.Add(new ExtractionDiagnostic
                     {
@@ -435,7 +455,7 @@ internal static class MermaidGenerator
                     continue;
                 }
 
-                var machine = ParseMachine(chain, factoryKind, relativePath, sourceSha, text, document.Diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier);
+                var machine = ParseMachine(chain, factoryKind, relativePath, sourceSha, text, document.Diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants);
                 document.Machines.Add(machine);
             }
 
@@ -480,6 +500,117 @@ internal static class MermaidGenerator
             .ThenBy(d => d.Code, StringComparer.Ordinal)
             .ToList();
         return document;
+    }
+
+    private static Dictionary<string, List<StringConstantDefinition>> BuildStringConstantIndex(
+        IReadOnlyList<ParsedSourceFile> sources)
+    {
+        var index = new Dictionary<string, List<StringConstantDefinition>>(StringComparer.Ordinal);
+        foreach (var source in sources)
+        {
+            foreach (var type in source.Root.DescendantNodes().OfType<TypeDeclarationSyntax>())
+            {
+                var namespaceName = string.Join(".", type.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+                    .Reverse().Select(@namespace => @namespace.Name.ToString()));
+                var typeName = string.Join(".", type.AncestorsAndSelf().OfType<TypeDeclarationSyntax>()
+                    .Reverse().Select(containingType => containingType.Identifier.ValueText));
+                var qualifiedTypeName = string.IsNullOrEmpty(namespaceName) ? typeName : namespaceName + "." + typeName;
+
+                foreach (var field in type.Members.OfType<FieldDeclarationSyntax>().Where(field =>
+                             field.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.ConstKeyword)) &&
+                             field.Declaration.Type.ToString() is "string" or "System.String"))
+                {
+                    foreach (var variable in field.Declaration.Variables.Where(variable => variable.Initializer is not null))
+                    {
+                        var memberName = variable.Identifier.ValueText;
+                        var definition = new StringConstantDefinition(qualifiedTypeName + "." + memberName, variable.Initializer!.Value, field);
+                        AddStringConstant(index, definition.QualifiedName, definition);
+                        AddStringConstant(index, typeName + "." + memberName, definition);
+                        AddStringConstant(index, memberName, definition);
+                    }
+                }
+            }
+        }
+        return index;
+    }
+
+    private static void AddStringConstant(Dictionary<string, List<StringConstantDefinition>> index, string key, StringConstantDefinition definition)
+    {
+        if (!index.TryGetValue(key, out var definitions))
+        {
+            definitions = [];
+            index.Add(key, definitions);
+        }
+        if (!definitions.Any(existing => existing.QualifiedName == definition.QualifiedName))
+            definitions.Add(definition);
+    }
+
+    private static bool TryGetString(ExpressionSyntax expression, SyntaxNode context,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants, out string value) =>
+        TryGetString(expression, context, stringConstants, new HashSet<string>(StringComparer.Ordinal), out value);
+
+    private static bool TryGetString(ExpressionSyntax expression, SyntaxNode context,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants, HashSet<string> resolving, out string value)
+    {
+        if (TryGetString(expression, out value)) return true;
+        foreach (var key in GetStringConstantKeys(expression, context))
+        {
+            if (!stringConstants.TryGetValue(key, out var definitions)) continue;
+            var values = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var definition in definitions)
+            {
+                if (!resolving.Add(definition.QualifiedName)) continue;
+                if (TryGetString(definition.Expression, definition.Context, stringConstants, resolving, out var resolved))
+                    values.Add(resolved);
+                resolving.Remove(definition.QualifiedName);
+            }
+            if (values.Count == 1) { value = values.Single(); return true; }
+            if (values.Count > 1) break;
+        }
+        value = "";
+        return false;
+    }
+
+    private static IEnumerable<string> GetStringConstantKeys(ExpressionSyntax expression, SyntaxNode context)
+    {
+        if (expression is IdentifierNameSyntax identifier)
+        {
+            var containingType = context.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+            if (containingType is not null)
+            {
+                var namespaceName = string.Join(".", containingType.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+                    .Reverse().Select(@namespace => @namespace.Name.ToString()));
+                var typeName = string.Join(".", containingType.AncestorsAndSelf().OfType<TypeDeclarationSyntax>()
+                    .Reverse().Select(type => type.Identifier.ValueText));
+                var qualifiedTypeName = string.IsNullOrEmpty(namespaceName) ? typeName : namespaceName + "." + typeName;
+                yield return qualifiedTypeName + "." + identifier.Identifier.ValueText;
+                yield return typeName + "." + identifier.Identifier.ValueText;
+            }
+            yield return identifier.Identifier.ValueText;
+            yield break;
+        }
+        if (expression is MemberAccessExpressionSyntax member)
+        {
+            var text = member.ToString().Replace("global::", "", StringComparison.Ordinal);
+            yield return text;
+            var parts = text.Split('.');
+            if (parts.Length >= 2) yield return parts[^2] + "." + parts[^1];
+            yield return parts[^1];
+        }
+    }
+
+    private static string ResolveProcessingGroup(SeparatedSyntaxList<ArgumentSyntax> arguments,
+        InvocationExpressionSyntax factory, string file, string sourceSha, string sourceText,
+        List<ExtractionDiagnostic> diagnostics,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants)
+    {
+        var expression = FindArgument(arguments, 2, "processingGroup");
+        if (expression is null) return "Update";
+        if (TryGetString(expression, factory, stringConstants, out var group)) return group;
+        AddDiagnostic(diagnostics, "NonLiteralProcessingGroup",
+            "Processing group is dynamic or ambiguous and remains unresolved; the extractor does not substitute the FSM_API default.",
+            expression, file, sourceSha, sourceText);
+        return "Unresolved";
     }
 
     private static string? GetFactoryTypeExpression(InvocationExpressionSyntax invocation) =>
@@ -585,15 +716,16 @@ internal static class MermaidGenerator
         string sourceText,
         List<ExtractionDiagnostic> diagnostics,
         bool hasPotentialFsmShadow,
-        bool hasPinnedBotFsmApiAnyStateIdentifier)
+        bool hasPinnedBotFsmApiAnyStateIdentifier,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants)
     {
         var factory = chain.First(call => GetInvokedName(call) == "CreateFiniteStateMachine");
         var factoryArgs = factory.ArgumentList.Arguments;
         var graph = new FsmGraph
         {
-            Name = ReadStringArgument(factoryArgs, 0, "fsmName") ?? "UnNamedFSM",
+            Name = ReadStringArgument(factoryArgs, 0, "fsmName", factory, stringConstants) ?? "UnNamedFSM",
             ProcessRate = NormalizeFactoryProcessRate(ReadIntArgument(factoryArgs, 1, "processRate") ?? 0, factory, file, sourceSha, sourceText, diagnostics),
-            ProcessingGroup = ReadStringArgument(factoryArgs, 2, "processingGroup") ?? "Update",
+            ProcessingGroup = ResolveProcessingGroup(factoryArgs, factory, file, sourceSha, sourceText, diagnostics, stringConstants),
             RuntimeBackend = factoryKind == FsmApiFactoryKind.BotIntegerAdapter
                 ? "FSM_API.IntegerBacked via BotFsmApi"
                 : "FSM_API.StringBacked",
@@ -609,7 +741,7 @@ internal static class MermaidGenerator
             {
                 case "State":
                     var stateNameExpression = FindArgument(arguments, 0, "name");
-                    if (stateNameExpression is null || !TryGetString(stateNameExpression, out var stateName))
+                    if (stateNameExpression is null || !TryGetString(stateNameExpression, call, stringConstants, out var stateName))
                     {
                         AddDiagnostic(diagnostics, "NonLiteralStateName", "State names must be string literals in the first extraction slice.", call, file, sourceSha, sourceText);
                         break;
@@ -626,7 +758,7 @@ internal static class MermaidGenerator
                     break;
 
                 case "WithInitialState":
-                    if (FindArgument(arguments, 0, "stateName") is { } initialExpression && TryGetString(initialExpression, out var initial))
+                    if (FindArgument(arguments, 0, "stateName") is { } initialExpression && TryGetString(initialExpression, call, stringConstants, out var initial))
                         graph.InitialState = initial;
                     else
                         AddDiagnostic(diagnostics, "NonLiteralInitialState", "Initial state must be a string literal to be resolved.", call, file, sourceSha, sourceText);
@@ -647,11 +779,11 @@ internal static class MermaidGenerator
                     break;
 
                 case "Transition":
-                    graph.Transitions.Add(ParseTransition(arguments, false, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier));
+                    graph.Transitions.Add(ParseTransition(arguments, false, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants));
                     break;
 
                 case "AnyTransition":
-                    graph.Transitions.Add(ParseTransition(arguments, true, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier));
+                    graph.Transitions.Add(ParseTransition(arguments, true, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier, stringConstants));
                     break;
 
                 case "BuildDefinition":
@@ -711,7 +843,8 @@ internal static class MermaidGenerator
         string sourceText,
         List<ExtractionDiagnostic> diagnostics,
         bool hasPotentialFsmShadow,
-        bool hasPinnedBotFsmApiAnyStateIdentifier)
+        bool hasPinnedBotFsmApiAnyStateIdentifier,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants)
     {
         var fromArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "fromState" : "from";
         var toArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "toState" : "to";
@@ -720,8 +853,8 @@ internal static class MermaidGenerator
         var conditionIndex = anyState ? 1 : 2;
         var targetExpression = FindArgument(arguments, targetIndex, toArgumentName);
         var condition = CaptureExpression(arguments, conditionIndex, "condition", file, sourceSha, sourceText);
-        var from = anyState ? "*" : fromExpression is not null && TryGetString(fromExpression, out var fromName) ? fromName : null;
-        var to = targetExpression is not null && TryGetString(targetExpression, out var toName) ? toName : null;
+        var from = anyState ? "*" : fromExpression is not null && TryGetString(fromExpression, call, stringConstants, out var fromName) ? fromName : null;
+        var to = targetExpression is not null && TryGetString(targetExpression, call, stringConstants, out var toName) ? toName : null;
 
         if (!anyState && fromExpression is not null &&
             (factoryKind == FsmApiFactoryKind.BotIntegerAdapter
@@ -849,10 +982,15 @@ internal static class MermaidGenerator
             _ => null
         };
 
-    private static string? ReadStringArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
+    private static string? ReadStringArgument(
+        SeparatedSyntaxList<ArgumentSyntax> args,
+        int position,
+        string name,
+        SyntaxNode context,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants)
     {
         var expression = FindArgument(args, position, name);
-        return expression is not null && TryGetString(expression, out var value) ? value : null;
+        return expression is not null && TryGetString(expression, context, stringConstants, out var value) ? value : null;
     }
 
     private static int? ReadIntArgument(SeparatedSyntaxList<ArgumentSyntax> args, int position, string name)
@@ -930,6 +1068,7 @@ internal static class MermaidGenerator
 }
 
 internal sealed record ParsedSourceFile(string Text, SyntaxTree Tree, SyntaxNode Root, string RelativePath);
+internal sealed record StringConstantDefinition(string QualifiedName, ExpressionSyntax Expression, SyntaxNode Context);
 
 internal sealed class ExtractionDocument
 {
