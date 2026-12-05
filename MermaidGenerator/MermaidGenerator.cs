@@ -221,6 +221,15 @@ internal static class MermaidGenerator
                             .State("Idle", null, null, null)
                             .BuildDefinition();
                     }
+
+                    static void DynamicStateAndPartialTransition(string stateName)
+                    {
+                        BotFsmApi.Create.CreateFiniteStateMachine("DynamicState")
+                            .State(stateName, null, null, null)
+                            .State("Known", null, null, null)
+                            .Transition(fromState: stateName, toState: "Known", condition: context => true)
+                            .BuildDefinition();
+                    }
                 }
 
                 namespace SingularityBot.Behavior
@@ -243,7 +252,7 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 5) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines, one BotFsmApi integer adapter, and one explicitly unresolved dynamic-group adapter; the raw integer builder and unknown wrapper must be excluded.");
+            if (first.Machines.Count != 6) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines, one BotFsmApi integer adapter, and two explicitly unresolved BotFsmApi adapters; the raw integer builder and unknown wrapper must be excluded.");
             var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
             if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
             if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
@@ -298,6 +307,13 @@ internal static class MermaidGenerator
             var dynamicGroup = first.Machines.Single(candidate => candidate.Name == "DynamicGroup");
             if (dynamicGroup.ProcessingGroup != "Unresolved" || !first.Diagnostics.Any(diagnostic => diagnostic.Code == "NonLiteralProcessingGroup"))
                 throw new InvalidOperationException("A runtime processing-group expression must remain explicitly unresolved rather than defaulting to Update.");
+            var dynamicState = first.Machines.Single(candidate => candidate.Name == "DynamicState");
+            if (dynamicState.States.Count != 1 || dynamicState.States[0].Name != "Known" ||
+                dynamicState.Transitions.Count != 1 || dynamicState.Transitions[0].From is not null ||
+                dynamicState.Transitions[0].To != "Known" ||
+                !first.Diagnostics.Any(diagnostic => diagnostic.Code == "NonLiteralStateName") ||
+                !first.Diagnostics.Any(diagnostic => diagnostic.Code == "NonLiteralTransitionSource"))
+                throw new InvalidOperationException("Dynamic state declarations and partially resolved transition sources must remain unresolved without fabricating states or endpoints.");
             var defaults = first.Machines.Single(candidate => candidate.ProcessingGroup == "LateUpdate");
             if (defaults.Name != "UnNamedFSM" || defaults.ProcessRate != 0)
                 throw new InvalidOperationException("Named factory arguments must not be mistaken for omitted positional arguments.");
@@ -329,9 +345,12 @@ internal static class MermaidGenerator
             if (!mermaid.Contains("UNRESOLVED", StringComparison.Ordinal) ||
                 !mermaid.Contains("Unresolved transition: Waiting → Missing", StringComparison.Ordinal) ||
                 !mermaid.Contains("Diagnostics: UnknownTransitionTarget", StringComparison.Ordinal) ||
+                !mermaid.Contains("Unresolved transition: ? → Known", StringComparison.Ordinal) ||
+                !mermaid.Contains("Diagnostics: NonLiteralTransitionSource", StringComparison.Ordinal) ||
                 !mermaid.Contains("Source: Fixtures.cs:", StringComparison.Ordinal) ||
+                !mermaid.Contains("M5_S0 -.-> M5_UNRESOLVED0", StringComparison.Ordinal) ||
                 !mermaid.Contains("classDef unresolved", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unresolved Mermaid evidence must retain its exact diagnostic code and source location.");
+                throw new InvalidOperationException("Unresolved Mermaid evidence must retain exact diagnostic codes/source locations and link only to the known endpoint.");
 
             if (EscapeLabel("line\r\nbreak") != "line break" ||
                 EscapeComment("line\r\nbreak") != "line break")
