@@ -216,9 +216,10 @@ internal static class MermaidGenerator
             if (wrapper.RuntimeBackend != "FSM_API.IntegerBacked via BotFsmApi" || wrapper.ProcessRate != -1 || wrapper.ProcessingGroup != "AI")
                 throw new InvalidOperationException("The BotFsmApi wrapper must preserve its integer runtime backend and literal factory metadata.");
             var groupProvenance = wrapper.ConstantResolutions.Single(resolution => resolution.Value == "AI");
-            if (groupProvenance.Expression != "WrapperProcessingGroup" || groupProvenance.Declarations.Count != 2 ||
+            if (groupProvenance.Expression != "WrapperProcessingGroup" || groupProvenance.Declarations.Count != 3 ||
                 groupProvenance.Declarations[0].QualifiedName != "Fixtures.WrapperProcessingGroup" ||
-                groupProvenance.Declarations[1].QualifiedName != "SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup" ||
+                groupProvenance.Declarations[1].QualifiedName != "Fixtures.WrapperProcessingGroupAlias" ||
+                groupProvenance.Declarations[2].QualifiedName != "SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup" ||
                 groupProvenance.UseSite.File != "Fixtures.cs" ||
                 groupProvenance.Declarations.Any(declaration => declaration.Source.File != "Fixtures.cs"))
                 throw new InvalidOperationException("Transitive constant provenance must retain the exact use site and ordered declaration chain.");
