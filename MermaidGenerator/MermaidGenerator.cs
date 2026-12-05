@@ -123,6 +123,7 @@ internal static class MermaidGenerator
             var fixture = """
                 using TheSingularityWorkshop.FSM_API;
                 using IntegerFsmApi = TheSingularityWorkshop.FSM_API.IntegerBacked.FsmApi;
+                using BotFsmApi = SingularityBot.Behavior.BotFsmApi;
 
                 internal static class Fixtures
                 {
@@ -143,8 +144,16 @@ internal static class MermaidGenerator
                             .State("Default", null, null, null)
                             .BuildDefinition();
 
-                        BotFsmApi.Create.CreateFiniteStateMachine("Wrapper")
-                            .State("Wrapped", null, null, null)
+                        BotFsmApi.Create.CreateFiniteStateMachine("Wrapper", processRate: -1, processingGroup: "AI")
+                            .State("Waiting", null, null, null)
+                            .State("Running", null, null, null)
+                            .WithInitialState("Waiting")
+                            .Transition(fromState: "Waiting", toState: "Running", condition: context => true)
+                            .Transition(BotFsmApi.AnyStateIdentifier, "Waiting", condition: context => false)
+                            .BuildDefinition();
+
+                        MysteryFsmApi.Create.CreateFiniteStateMachine("Unrecognized")
+                            .State("A", null, null, null)
                             .BuildDefinition();
                     }
 
@@ -164,6 +173,14 @@ internal static class MermaidGenerator
                             .BuildDefinition();
                     }
                 }
+
+                namespace SingularityBot.Behavior
+                {
+                    public static class BotFsmApi
+                    {
+                        public const string AnyStateIdentifier = "__ANY_STATE__";
+                    }
+                }
                 """;
             File.WriteAllText(Path.Combine(root, "Fixtures.cs"), fixture);
 
@@ -172,11 +189,18 @@ internal static class MermaidGenerator
             var serializedFirst = JsonSerializer.Serialize(first);
             var serializedSecond = JsonSerializer.Serialize(second);
 
-            if (first.Machines.Count != 3) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines; the integer-backed builder and custom wrapper must be excluded.");
+            if (first.Machines.Count != 4) throw new InvalidOperationException("Expected three direct string-backed FSM_API machines plus the explicitly identified BotFsmApi integer adapter; the raw integer builder and unknown wrapper must be excluded.");
             var machine = first.Machines.Single(candidate => candidate.Name == "TrafficLight");
             if (machine.ProcessRate != -1) throw new InvalidOperationException("The -1 every-update process rate must be preserved.");
             if (first.Machines.Single(candidate => candidate.Name == "CoercedRate").ProcessRate != 0)
                 throw new InvalidOperationException("Factory process rates below -1 must normalize to zero.");
+            var wrapper = first.Machines.Single(candidate => candidate.Name == "Wrapper");
+            if (wrapper.RuntimeBackend != "FSM_API.IntegerBacked via BotFsmApi" || wrapper.ProcessRate != -1 || wrapper.ProcessingGroup != "AI")
+                throw new InvalidOperationException("The BotFsmApi wrapper must preserve its integer runtime backend and literal factory metadata.");
+            if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 2 ||
+                !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
+                !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
+                throw new InvalidOperationException("The BotFsmApi adapter's string-named state and transition contract was not extracted faithfully.");
             var defaults = first.Machines.Single(candidate => candidate.ProcessingGroup == "LateUpdate");
             if (defaults.Name != "UnNamedFSM" || defaults.ProcessRate != 0)
                 throw new InvalidOperationException("Named factory arguments must not be mistaken for omitted positional arguments.");
@@ -330,6 +354,11 @@ internal static class MermaidGenerator
             return syntax.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
                 .Any(type => type.Identifier.ValueText == "FSM");
         });
+        var hasPinnedBotFsmApiAnyStateIdentifier = files.Any(path =>
+        {
+            var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path).GetRoot();
+            return HasPinnedBotFsmApiAnyStateIdentifier(syntax);
+        });
 
         foreach (var file in files)
         {
@@ -403,7 +432,7 @@ internal static class MermaidGenerator
                     continue;
                 }
 
-                var machine = ParseMachine(chain, relativePath, sourceSha, text, document.Diagnostics, hasPotentialFsmShadow);
+                var machine = ParseMachine(chain, factoryKind, relativePath, sourceSha, text, document.Diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier);
                 document.Machines.Add(machine);
             }
 
@@ -460,7 +489,8 @@ internal static class MermaidGenerator
     private enum FsmApiFactoryKind
     {
         StringBacked,
-        IntegerBacked
+        IntegerBacked,
+        BotIntegerAdapter
     }
 
     private static bool TryGetFsmApiFactoryKind(
@@ -476,12 +506,18 @@ internal static class MermaidGenerator
 
         const string stringType = "TheSingularityWorkshop.FSM_API.FsmApi";
         const string integerType = "TheSingularityWorkshop.FSM_API.IntegerBacked.FsmApi";
+        const string botIntegerAdapterType = "SingularityBot.Behavior.BotFsmApi";
         var typeExpression = createMember.Expression.ToString();
 
         if (typeExpression == stringType) return true;
         if (typeExpression == integerType)
         {
             kind = FsmApiFactoryKind.IntegerBacked;
+            return true;
+        }
+        if (typeExpression == botIntegerAdapterType)
+        {
+            kind = FsmApiFactoryKind.BotIntegerAdapter;
             return true;
         }
 
@@ -495,6 +531,11 @@ internal static class MermaidGenerator
             if (target == integerType)
             {
                 kind = FsmApiFactoryKind.IntegerBacked;
+                return true;
+            }
+            if (target == botIntegerAdapterType)
+            {
+                kind = FsmApiFactoryKind.BotIntegerAdapter;
                 return true;
             }
             return false;
@@ -535,11 +576,13 @@ internal static class MermaidGenerator
 
     private static FsmGraph ParseMachine(
         IReadOnlyList<InvocationExpressionSyntax> chain,
+        FsmApiFactoryKind factoryKind,
         string file,
         string sourceSha,
         string sourceText,
         List<ExtractionDiagnostic> diagnostics,
-        bool hasPotentialFsmShadow)
+        bool hasPotentialFsmShadow,
+        bool hasPinnedBotFsmApiAnyStateIdentifier)
     {
         var factory = chain.First(call => GetInvokedName(call) == "CreateFiniteStateMachine");
         var factoryArgs = factory.ArgumentList.Arguments;
@@ -548,6 +591,9 @@ internal static class MermaidGenerator
             Name = ReadStringArgument(factoryArgs, 0, "fsmName") ?? "UnNamedFSM",
             ProcessRate = NormalizeFactoryProcessRate(ReadIntArgument(factoryArgs, 1, "processRate") ?? 0, factory, file, sourceSha, sourceText, diagnostics),
             ProcessingGroup = ReadStringArgument(factoryArgs, 2, "processingGroup") ?? "Update",
+            RuntimeBackend = factoryKind == FsmApiFactoryKind.BotIntegerAdapter
+                ? "FSM_API.IntegerBacked via BotFsmApi"
+                : "FSM_API.StringBacked",
             Source = MakeSpan(factory.GetLocation(), file, sourceSha, sourceText)
         };
 
@@ -598,11 +644,11 @@ internal static class MermaidGenerator
                     break;
 
                 case "Transition":
-                    graph.Transitions.Add(ParseTransition(arguments, false, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow));
+                    graph.Transitions.Add(ParseTransition(arguments, false, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier));
                     break;
 
                 case "AnyTransition":
-                    graph.Transitions.Add(ParseTransition(arguments, true, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow));
+                    graph.Transitions.Add(ParseTransition(arguments, true, factoryKind, call, file, sourceSha, sourceText, diagnostics, hasPotentialFsmShadow, hasPinnedBotFsmApiAnyStateIdentifier));
                     break;
 
                 case "BuildDefinition":
@@ -655,23 +701,29 @@ internal static class MermaidGenerator
     private static FsmTransition ParseTransition(
         SeparatedSyntaxList<ArgumentSyntax> arguments,
         bool anyState,
+        FsmApiFactoryKind factoryKind,
         InvocationExpressionSyntax call,
         string file,
         string sourceSha,
         string sourceText,
         List<ExtractionDiagnostic> diagnostics,
-        bool hasPotentialFsmShadow)
+        bool hasPotentialFsmShadow,
+        bool hasPinnedBotFsmApiAnyStateIdentifier)
     {
-        var fromExpression = anyState ? null : FindArgument(arguments, 0, "from");
+        var fromArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "fromState" : "from";
+        var toArgumentName = factoryKind == FsmApiFactoryKind.BotIntegerAdapter ? "toState" : "to";
+        var fromExpression = anyState ? null : FindArgument(arguments, 0, fromArgumentName);
         var targetIndex = anyState ? 0 : 1;
         var conditionIndex = anyState ? 1 : 2;
-        var targetExpression = FindArgument(arguments, targetIndex, "to");
+        var targetExpression = FindArgument(arguments, targetIndex, toArgumentName);
         var condition = CaptureExpression(arguments, conditionIndex, "condition", file, sourceSha, sourceText);
         var from = anyState ? "*" : fromExpression is not null && TryGetString(fromExpression, out var fromName) ? fromName : null;
         var to = targetExpression is not null && TryGetString(targetExpression, out var toName) ? toName : null;
 
         if (!anyState && fromExpression is not null &&
-            IsPinnedFsmApiAnyStateIdentifier(fromExpression, call, hasPotentialFsmShadow))
+            (factoryKind == FsmApiFactoryKind.BotIntegerAdapter
+                ? IsPinnedBotFsmApiAnyStateIdentifier(fromExpression, call, hasPinnedBotFsmApiAnyStateIdentifier)
+                : IsPinnedFsmApiAnyStateIdentifier(fromExpression, call, hasPotentialFsmShadow)))
         {
             // The pinned FSM_API contract defines FSM.AnyStateIdentifier as "__ANY_STATE__".
             // FSMBuilder routes that exact constant through its global any-state transition path.
@@ -699,6 +751,46 @@ internal static class MermaidGenerator
             Condition = condition,
             Source = MakeSpan(call.GetLocation(), file, sourceSha, sourceText)
         };
+    }
+
+    private static bool IsPinnedBotFsmApiAnyStateIdentifier(
+        ExpressionSyntax expression,
+        InvocationExpressionSyntax call,
+        bool hasPinnedBotFsmApiAnyStateIdentifier)
+    {
+        const string adapterType = "SingularityBot.Behavior.BotFsmApi";
+        const string suffix = ".AnyStateIdentifier";
+        var text = expression.ToString();
+        if (!hasPinnedBotFsmApiAnyStateIdentifier || !text.EndsWith(suffix, StringComparison.Ordinal))
+            return false;
+
+        var qualifier = text[..^suffix.Length];
+        if (qualifier == adapterType) return true;
+
+        var imports = GetApplicableUsingDirectives(call);
+        var alias = imports.FirstOrDefault(directive =>
+            directive.Alias?.Name.Identifier.ValueText == qualifier);
+        if (alias is not null)
+            return alias.Name?.ToString() == adapterType;
+
+        return qualifier == "BotFsmApi" && imports.Any(directive =>
+            directive.Alias is null && directive.Name?.ToString() == "SingularityBot.Behavior");
+    }
+
+    private static bool HasPinnedBotFsmApiAnyStateIdentifier(SyntaxNode root)
+    {
+        return root.DescendantNodes().OfType<ClassDeclarationSyntax>().Any(type =>
+            type.Identifier.ValueText == "BotFsmApi" &&
+            type.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+                .Any(@namespace => @namespace.Name.ToString() == "SingularityBot.Behavior") &&
+            type.Members.OfType<FieldDeclarationSyntax>().Any(field =>
+                field.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.ConstKeyword)) &&
+                field.Declaration.Type.ToString() == "string" &&
+                field.Declaration.Variables.Any(variable =>
+                    variable.Identifier.ValueText == "AnyStateIdentifier" &&
+                    variable.Initializer is not null &&
+                    TryGetString(variable.Initializer.Value, out var value) &&
+                    value == FsmApiAnyStateIdentifierValue)));
     }
 
     private static bool IsPinnedFsmApiAnyStateIdentifier(
@@ -851,6 +943,7 @@ internal sealed class FsmGraph
     public string Name { get; set; } = "UnNamedFSM";
     public int ProcessRate { get; set; }
     public string ProcessingGroup { get; set; } = "Update";
+    public string RuntimeBackend { get; set; } = "FSM_API.StringBacked";
     public string? InitialState { get; set; }
     public string? InitialStateDerivedFrom { get; set; }
     public SourceSpan Source { get; set; } = new();
