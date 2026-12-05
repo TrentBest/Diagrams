@@ -53,7 +53,7 @@ jobs:
       - name: Extract real SingularityBot FSMs
         run: |
           dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release --no-build -- \
-            --source-root consumer/src/SingularityBot \
+            --source-root consumer \
             --source-repository TrentBest/TheSingularityWorkshop.SingularityBot \
             --source-sha 7f2c1f44e0666ef56c70ccf24e4715382197b2eb \
             --output "$RUNNER_TEMP/singularitybot-fsm-graphs.json"
