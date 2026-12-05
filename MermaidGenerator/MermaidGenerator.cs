@@ -130,7 +130,8 @@ internal static class MermaidGenerator
                     private const string WrapperFsmName = "Wrapper";
                     private const string WrapperWaitingState = "Waiting";
                     private const string WrapperRunningState = "Running";
-                    private const string WrapperProcessingGroup = SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup;
+                    private const string WrapperProcessingGroupAlias = SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup;
+                    private const string WrapperProcessingGroup = WrapperProcessingGroupAlias;
 
                     static void Complete()
                     {
@@ -214,6 +215,13 @@ internal static class MermaidGenerator
             var wrapper = first.Machines.Single(candidate => candidate.Name == "Wrapper");
             if (wrapper.RuntimeBackend != "FSM_API.IntegerBacked via BotFsmApi" || wrapper.ProcessRate != -1 || wrapper.ProcessingGroup != "AI")
                 throw new InvalidOperationException("The BotFsmApi wrapper must preserve its integer runtime backend and literal factory metadata.");
+            var groupProvenance = wrapper.ConstantResolutions.Single(resolution => resolution.Value == "AI");
+            if (groupProvenance.Expression != "WrapperProcessingGroup" || groupProvenance.Declarations.Count != 2 ||
+                groupProvenance.Declarations[0].QualifiedName != "Fixtures.WrapperProcessingGroup" ||
+                groupProvenance.Declarations[1].QualifiedName != "SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup" ||
+                groupProvenance.UseSite.File != "Fixtures.cs" ||
+                groupProvenance.Declarations.Any(declaration => declaration.Source.File != "Fixtures.cs"))
+                throw new InvalidOperationException("Transitive constant provenance must retain the exact use site and ordered declaration chain.");
             if (wrapper.States.Count != 2 || wrapper.InitialState != "Waiting" || wrapper.Transitions.Count != 2 ||
                 !wrapper.Transitions.Any(transition => transition.From == "Waiting" && transition.To == "Running") ||
                 !wrapper.Transitions.Any(transition => transition.IsAnyState && transition.From == "*" && transition.To == "Waiting"))
@@ -533,7 +541,7 @@ internal static class MermaidGenerator
                     foreach (var variable in field.Declaration.Variables.Where(variable => variable.Initializer is not null))
                     {
                         var memberName = variable.Identifier.ValueText;
-                        var definition = new StringConstantDefinition(qualifiedTypeName + "." + memberName, variable.Initializer!.Value, field);
+                        var definition = new StringConstantDefinition(qualifiedTypeName + "." + memberName, variable.Initializer!.Value, field, source.RelativePath, source.Text);
                         AddStringConstant(index, definition.QualifiedName, definition);
                         AddStringConstant(index, typeName + "." + memberName, definition);
                         AddStringConstant(index, memberName, definition);
@@ -578,6 +586,79 @@ internal static class MermaidGenerator
             if (values.Count > 1) break;
         }
         value = "";
+        return false;
+    }
+
+
+    private static bool TryGetConstantResolution(
+        ExpressionSyntax expression,
+        SyntaxNode context,
+        string sourceSha,
+        string sourceText,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants,
+        out StringConstantResolution resolution)
+    {
+        resolution = null!;
+        if (TryGetString(expression, out var literalValue)) return false;
+
+        foreach (var key in GetStringConstantKeys(expression, context))
+        {
+            if (!stringConstants.TryGetValue(key, out var definitions)) continue;
+            if (definitions.Count != 1) return false;
+
+            var definition = definitions[0];
+            if (!TryResolveConstantDefinition(definition, sourceSha, stringConstants,
+                    new HashSet<string>(StringComparer.Ordinal), out var value, out var declarations))
+                return false;
+
+            resolution = new StringConstantResolution(
+                expression.ToString(),
+                value,
+                MakeSpan(expression.GetLocation(), context.SyntaxTree.FilePath, sourceSha, sourceText),
+                declarations);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryResolveConstantDefinition(
+        StringConstantDefinition definition,
+        string sourceSha,
+        IReadOnlyDictionary<string, List<StringConstantDefinition>> stringConstants,
+        HashSet<string> resolving,
+        out string value,
+        out List<ConstantDeclaration> declarations)
+    {
+        value = "";
+        declarations = [];
+        if (!resolving.Add(definition.QualifiedName)) return false;
+
+        if (TryGetString(definition.Expression, out value))
+        {
+            declarations.Add(new ConstantDeclaration(
+                definition.QualifiedName,
+                MakeSpan(definition.Context.GetLocation(), definition.File, sourceSha, definition.SourceText)));
+            resolving.Remove(definition.QualifiedName);
+            return true;
+        }
+
+        foreach (var key in GetStringConstantKeys(definition.Expression, definition.Context))
+        {
+            if (!stringConstants.TryGetValue(key, out var candidates)) continue;
+            if (candidates.Count != 1) break;
+            if (!TryResolveConstantDefinition(candidates[0], sourceSha, stringConstants, resolving,
+                    out value, out declarations))
+                break;
+
+            declarations.Insert(0, new ConstantDeclaration(
+                definition.QualifiedName,
+                MakeSpan(definition.Context.GetLocation(), definition.File, sourceSha, definition.SourceText)));
+            resolving.Remove(definition.QualifiedName);
+            return true;
+        }
+
+        resolving.Remove(definition.QualifiedName);
         return false;
     }
 
@@ -741,6 +822,14 @@ internal static class MermaidGenerator
                 : "FSM_API.StringBacked",
             Source = MakeSpan(factory.GetLocation(), file, sourceSha, sourceText)
         };
+
+        var fsmNameExpression = FindArgument(factoryArgs, 0, "fsmName");
+        if (fsmNameExpression is not null && TryGetConstantResolution(fsmNameExpression, factory, sourceSha, sourceText, stringConstants, out var nameResolution))
+            graph.ConstantResolutions.Add(nameResolution);
+
+        var processingGroupExpression = FindArgument(factoryArgs, 2, "processingGroup");
+        if (processingGroupExpression is not null && TryGetConstantResolution(processingGroupExpression, factory, sourceSha, sourceText, stringConstants, out var groupResolution))
+            graph.ConstantResolutions.Add(groupResolution);
 
         foreach (var call in chain)
         {
@@ -1078,7 +1167,9 @@ internal static class MermaidGenerator
 }
 
 internal sealed record ParsedSourceFile(string Text, SyntaxTree Tree, SyntaxNode Root, string RelativePath);
-internal sealed record StringConstantDefinition(string QualifiedName, ExpressionSyntax Expression, SyntaxNode Context);
+internal sealed record StringConstantDefinition(string QualifiedName, ExpressionSyntax Expression, SyntaxNode Context, string File, string SourceText);
+internal sealed record StringConstantResolution(string Expression, string Value, SourceSpan UseSite, List<ConstantDeclaration> Declarations);
+internal sealed record ConstantDeclaration(string QualifiedName, SourceSpan Source);
 
 internal sealed class ExtractionDocument
 {
@@ -1101,6 +1192,7 @@ internal sealed class FsmGraph
     public string? InitialState { get; set; }
     public string? InitialStateDerivedFrom { get; set; }
     public SourceSpan Source { get; set; } = new();
+    public List<StringConstantResolution> ConstantResolutions { get; set; } = [];
     public List<FsmState> States { get; set; } = [];
     public List<FsmTransition> Transitions { get; set; } = [];
 }
