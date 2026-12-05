@@ -59,4 +59,4 @@ Run the fixture suite with:
 dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- --self-test
 ```
 
-The repository validation workflow builds on .NET 10 and runs these fixture checks. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
+The repository validation workflow builds on .NET 10 and runs these fixture checks. It also sparse-checks out the production `src/SingularityBot` project from `TrentBest/TheSingularityWorkshop.SingularityBot@7f2c1f44e0666ef56c70ccf24e4715382197b2eb`, runs the same extractor against that exact source SHA, and asserts that it produces at least one graph and at least one `BotFsmApi` integer-backed graph. Generated JSON/Mermaid files remain in the runner's temporary directory; they are not committed or published. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
