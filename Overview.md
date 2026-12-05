@@ -41,7 +41,8 @@ The consumer repository identity is recorded in the graph document and the full 
 ### Current extraction boundary
 
 - Supports inline fluent chains ending in `BuildDefinition()`, with factory discovery bound to the pinned direct FSM_API type identities rather than method-name matching alone. Namespace-scoped `using` directives and aliases are resolved only within their declaring namespace; sibling namespace imports cannot authorize an unrelated factory call.
-- Recognizes the pinned integer-backed API type as explicitly unsupported and reports custom `*FsmApi` wrappers without treating them as direct string-backed FSM definitions.
+- Recognizes the raw pinned integer-backed API as explicitly unsupported. Separately, it recognizes the exact `SingularityBot.Behavior.BotFsmApi` adapter (including a scoped alias) as a named-state facade over `FSM_API.IntegerBacked`; graph data records the backend identity, and literal states/transitions plus the adapter's `AnyStateIdentifier` are extracted only when the matching source constant is present. Unknown `*FsmApi` wrappers remain unresolved.
+- The adapter assigns integer FSM and processing-group IDs at runtime in registration order. Diagrams therefore preserve stable names and backend identity rather than inventing numeric IDs. State-name constants and dynamic factory metadata are not yet resolved by this first adapter slice.
 - Extracts literal string-backed machine names, state names, processing metadata, initial state, `Transition(...)`, and `AnyTransition(...)`; positional and named arguments are supported.
 - Uses the first declared state as the default initial state when no explicit initial state is present, matching the current FSM_API definition-building behavior.
 - Captures state callbacks and transition conditions as source text with expression-level source spans. It never executes them.
