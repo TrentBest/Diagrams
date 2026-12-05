@@ -130,6 +130,7 @@ internal static class MermaidGenerator
                     private const string WrapperFsmName = "Wrapper";
                     private const string WrapperWaitingState = "Waiting";
                     private const string WrapperRunningState = "Running";
+                    private const string WrapperProcessingGroup = SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup;
 
                     static void Complete()
                     {
@@ -148,7 +149,7 @@ internal static class MermaidGenerator
                             .State("Default", null, null, null)
                             .BuildDefinition();
 
-                        BotFsmApi.Create.CreateFiniteStateMachine(WrapperFsmName, processRate: -1, processingGroup: SingularityBot.Behavior.UnitBehaviorCatalog.ProductionProcessingGroup)
+                        BotFsmApi.Create.CreateFiniteStateMachine(WrapperFsmName, processRate: -1, processingGroup: WrapperProcessingGroup)
                             .State(WrapperWaitingState, null, null, null)
                             .State(WrapperRunningState, null, null, null)
                             .WithInitialState(WrapperWaitingState)
@@ -311,7 +312,7 @@ internal static class MermaidGenerator
             if (scopeResult.Machines.Count != 0)
                 throw new InvalidOperationException("A namespace import or alias in a sibling namespace must not authorize an unrelated FSM factory call.");
 
-            Console.WriteLine("PASS: direct string FSMs, BotFsmApi integer adapter, named transitions, pinned adapter any-state mapping, scoped imports, provenance, unsupported paths, shadow rejection, and deterministic output.");
+            Console.WriteLine("PASS: direct string FSMs, BotFsmApi integer adapter, transitive const strings, dynamic-group refusal, named transitions, pinned adapter any-state mapping, scoped imports, provenance, unsupported paths, shadow rejection, and deterministic output.");
             return 0;
         }
         catch (Exception exception)
