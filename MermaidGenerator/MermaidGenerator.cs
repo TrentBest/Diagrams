@@ -355,6 +355,9 @@ internal static class MermaidGenerator
 
     private static ExtractionDocument Extract(string sourceRoot, string sourceRepository, string sourceSha)
     {
+        // Keep operational measurements outside the serialized graph so identical source
+        // revisions continue to produce byte-for-byte deterministic graph documents.
+        var extractionTimer = System.Diagnostics.Stopwatch.StartNew();
         var document = new ExtractionDocument
         {
             SourceRepository = sourceRepository,
@@ -377,6 +380,7 @@ internal static class MermaidGenerator
                 return new ParsedSourceFile(text, tree, tree.GetRoot(), relativePath);
             })
             .ToArray();
+        var syntaxNodeCount = sources.Sum(source => source.Root.DescendantNodesAndSelf().LongCount());
         var stringConstants = BuildStringConstantIndex(sources);
         var hasPotentialFsmShadow = sources.Any(source =>
             source.Root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
@@ -500,6 +504,11 @@ internal static class MermaidGenerator
             .ThenBy(d => d.Source?.StartLine ?? 0)
             .ThenBy(d => d.Code, StringComparer.Ordinal)
             .ToList();
+        extractionTimer.Stop();
+        Console.WriteLine(
+            $"Analysis metrics: source files={sources.Length}; syntax nodes={syntaxNodeCount}; " +
+            $"extraction time={extractionTimer.Elapsed.TotalMilliseconds.ToString("F2", CultureInfo.InvariantCulture)} ms; " +
+            $"output graphs={document.Machines.Count}.");
         return document;
     }
 
