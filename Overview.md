@@ -80,3 +80,5 @@ References: [CiAi repository build graph](https://github.com/TrentBest/TheSingul
 ## Authored legacy diagrams
 
 `FSM_API_Overview.md`, `FSM_API/FSM_API.md`, and `FSM_UnityIntegrationFlowChart.md` are historical, manually authored Mermaid references. They are not emitted by the current Roslyn extractor and have not yet been revalidated against a pinned current FSM_API source revision. Treat them as archival context, not authoritative API or lifecycle specifications, until they are rebuilt from verified source evidence.
+
+The binary `Overview.pdf` and the older `FSM_API/FSM_API.mmd` / `FSM_API/FSM_API_fixed.mmd` exports have not been refreshed since 2025-09-09. They remain archival files, not current source-derived output. This Markdown overview and the source-stamped Architectural Observatory are the current engineering references.
