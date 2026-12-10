@@ -22,7 +22,7 @@ Diagrams owns the domain-specific semantics for extracting FSM definitions from 
 | **GUI** | Reusable semantic GUI model, generic source-analysis/UML contracts, data-card and presentation interactions |
 | **Visualize** | General visual scenes, geometry, and visualization artifacts |
 | **StoryBuilder** | Narrative framing, visitor journey, authored story, and continuity between destinations |
-| **CiAi** | Governed validation/orchestration and the separately controlled Pages publication boundary |
+| **CiAi** | Repository manifests and dependency-graph semantics, governed validation/orchestration, and the separately controlled Pages publication boundary |
 
 GUI's generic UML/data-card work and Diagrams' FSM-specific extractor are complementary, not competing implementations. GUI.SVG may become an optional renderer integration; it is not the source of truth for the FSM graph and is not a prerequisite for extraction.
 

@@ -71,10 +71,12 @@ The current browser projection is a dependency-free SVG graph built directly fro
 | Generic semantic model, source-analysis/UML contracts, data-card interaction | GUI |
 | General visualization scenes and rendering backends | Visualize / Renderer |
 | Shared story beats, destination identity/roster, visitor continuity and handoff | StoryBuilder |
+| Repository dependency manifest and graph semantics | CiAi |
+| Generic directed-graph/SVG rendering | GUI |
 | Build/test evidence, artifact assembly, publication policy and deployment | Repository workflow / CiAi |
 | Browser focus, keyboard, media permissions and local presentation | Pages host |
 
-The shared [StoryBuilder destination register](https://github.com/TrentBest/StoryBuilder/blob/development/site/destinations.json) and [repository experience roster](https://github.com/TrentBest/StoryBuilder/blob/development/docs/REPOSITORY_EXPERIENCE_ROSTER.md) are StoryBuilder-owned. This brief is a repository-owned proposal; it does not edit those records or create a competing canonical schema.
+The shared [StoryBuilder destination register](https://github.com/TrentBest/StoryBuilder/blob/development/site/destinations.json) and [repository experience roster](https://github.com/TrentBest/StoryBuilder/blob/development/docs/REPOSITORY_EXPERIENCE_ROSTER.md) are StoryBuilder-owned. CiAi owns repository manifest/dependency-graph semantics; the current Observatory does not duplicate or render that graph. A future cross-repository view must consume the accepted [CiAi repository graph contract](https://github.com/TrentBest/TheSingularityWorkshop.CiAi/blob/development/docs/REPOSITORY_BUILD_GRAPH.md) and GUI's accepted generic renderer, keeping narrative navigation separate from technical dependency edges. This brief is a repository-owned proposal; it does not edit those records or create a competing canonical schema.
 
 ## Artifact and publication gates
 

@@ -65,6 +65,18 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- --self-test
 
 The repository validation workflow builds on .NET 10 and runs these fixture checks. It also sparse-checks out the production `src/SingularityBot` project from `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`, runs the same extractor against that exact source SHA, and asserts that it produces at least one graph and at least one `BotFsmApi` integer-backed graph. Generated JSON/Mermaid files are copied from the runner's temporary directory into the Pages artifact; they are not committed or written to the consumer repository. The artifact is deployed by the separate CiAi job only after a successful push build on `development`. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
 
+## Distinct graph domains and ownership
+
+Diagrams is the FSM-specific source-graph producer. It does not own every graph in the Workshop:
+
+- **FSM definitions:** Diagrams extracts supported FSM declarations, source provenance, and unresolved evidence from pinned consumer source.
+- **Repository dependencies and ADP relationships:** CiAi owns the repository manifest and dependency-graph contracts. Its configuration graph is projected from the immutable `CiAiRepositoryDefinition`; its federated ecosystem graph is built from accepted source ledgers and explicitly reports partial coverage when the repository inventory is incomplete. Diagrams must not invent or independently maintain this dependency graph.
+- **Generic graph rendering:** GUI owns the reusable directed-graph/SVG renderer contract. CiAi's renderer-neutral graph projection is coordinated with [GUI issue #90](https://github.com/TrentBest/TheSingularityWorkshop.GUI/issues/90); a generated SVG or integrated Pages view is not claimed until that contract and artifact path are accepted.
+- **Narrative and visitor navigation:** StoryBuilder owns destination identity, roster placement, story continuity, and navigation relationships. A visitor link is not a technical dependency edge.
+
+The current Architectural Observatory displays the Diagrams-owned FSM graph only. A future cross-repository view should consume CiAi's accepted manifest-backed graph snapshot and GUI's generic renderer, while keeping StoryBuilder navigation visibly separate.
+
+References: [CiAi repository build graph](https://github.com/TrentBest/TheSingularityWorkshop.CiAi/blob/development/docs/REPOSITORY_BUILD_GRAPH.md), [CiAi repository manifest](https://github.com/TrentBest/TheSingularityWorkshop.CiAi/blob/development/docs/REPOSITORY_MANIFEST.md), [StoryBuilder destination roster](https://github.com/TrentBest/StoryBuilder/blob/development/docs/REPOSITORY_EXPERIENCE_ROSTER.md).
 ## Authored legacy diagrams
 
 `FSM_API_Overview.md`, `FSM_API/FSM_API.md`, and `FSM_UnityIntegrationFlowChart.md` are historical, manually authored Mermaid references. They are not emitted by the current Roslyn extractor and have not yet been revalidated against a pinned current FSM_API source revision. Treat them as archival context, not authoritative API or lifecycle specifications, until they are rebuilt from verified source evidence.
