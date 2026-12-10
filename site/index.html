@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111c">
+  <meta name="description" content="The Architectural Observatory — inspect finite-state machines extracted from pinned source.">
+  <title>The Architectural Observatory | The Singularity Workshop</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <header class="masthead">
+    <a class="brand" href="https://github.com/TrentBest" aria-label="The Singularity Workshop on GitHub">
+      <img src="https://raw.githubusercontent.com/TrentBest/TheSingularityWorkshop.Renderer/development/docs/assets/moniker.svg" alt="The Singularity Workshop">
+    </a>
+    <div class="masthead-right">
+      <span class="eyebrow">SOURCE-DERIVED ARCHITECTURE</span>
+      <span class="live-indicator"><i></i> OBSERVATORY / ONLINE</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow">A WORKSHOP INSTRUMENT · FSM INTELLIGENCE</p>
+        <h1 id="page-title">The Architectural<br><em>Observatory</em></h1>
+        <p class="hero-lede">A diagram should do more than look convincing. It should show where every state came from.</p>
+        <div class="hero-actions">
+          <button class="button button-primary" id="explore-now">Enter observatory <span aria-hidden="true">↗</span></button>
+          <button class="button button-quiet" id="replay-arrival">Replay arrival</button>
+        </div>
+      </div>
+      <div class="hero-instrument" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+        <div class="core-mark"><span>FSM</span><b>∴</b></div>
+        <div class="orbit-label label-top">SOURCE</div><div class="orbit-label label-right">STRUCTURE</div><div class="orbit-label label-bottom">PROVENANCE</div>
+      </div>
+    </section>
+
+    <section class="evidence-strip" aria-label="Build evidence">
+      <div><span class="eyebrow">DIAGRAMS SOURCE</span><strong id="source-sha">Awaiting build evidence</strong></div>
+      <div><span class="eyebrow">CONSUMER SNAPSHOT</span><strong id="consumer-sha">Pinned SingularityBot</strong></div>
+      <div><span class="eyebrow">VALIDATION</span><strong id="validation-state">Artifact not yet verified</strong></div>
+      <a id="run-link" class="evidence-link" href="https://github.com/TrentBest/Diagrams/actions" target="_blank" rel="noreferrer">Inspect workflow ↗</a>
+    </section>
+
+    <section class="workspace" aria-label="FSM source observatory">
+      <aside class="rail panel">
+        <div class="panel-heading"><span class="eyebrow">01 / COLLECTION</span><span class="count" id="machine-count">—</span></div>
+        <h2>Machines</h2>
+        <p class="muted">Select an extracted machine to inspect its structure and evidence.</p>
+        <nav id="machine-list" class="machine-list" aria-label="Extracted machines">
+          <p class="empty-note">Machine index loads from the validated source artifact.</p>
+        </nav>
+        <div class="rail-footer">
+          <span class="status-dot"></span>
+          <span id="artifact-status">Waiting for source snapshot</span>
+        </div>
+      </aside>
+
+      <section class="graph-panel panel">
+        <div class="panel-heading"><span class="eyebrow">02 / TOPOLOGY</span><span class="source-tag" id="backend-tag">SOURCE GRAPH</span></div>
+        <div class="graph-title-row">
+          <div><h2 id="machine-title">Source graph</h2><p id="machine-subtitle" class="muted">A pinned consumer snapshot will populate this instrument.</p></div>
+          <button class="icon-button" id="replay-small" aria-label="Replay arrival" title="Replay arrival">↺</button>
+        </div>
+        <div id="graph-stage" class="graph-stage" role="region" aria-label="Machine state graph">
+          <div class="graph-placeholder"><div class="placeholder-glyph">◇</div><strong>Awaiting extracted topology</strong><span>The graph is populated from the exact source revision recorded in the evidence strip.</span></div>
+        </div>
+        <div class="legend" aria-label="Graph legend">
+          <span><i class="legend-state"></i> Declared state</span>
+          <span><i class="legend-initial"></i> Initial state</span>
+          <span><i class="legend-edge"></i> Resolved transition</span>
+          <span><i class="legend-unresolved"></i> Unresolved evidence</span>
+        </div>
+      </section>
+
+      <aside class="inspector panel">
+        <div class="panel-heading"><span class="eyebrow">03 / INSPECTOR</span><span class="count" id="diagnostic-count">0</span></div>
+        <h2>Evidence ledger</h2>
+        <div id="detail-content" class="detail-content" aria-live="polite">
+          <p class="muted">Choose a state, transition, or diagnostic to reveal its source location and provenance.</p>
+        </div>
+        <div class="diagnostics">
+          <div class="subheading"><span class="eyebrow">UNRESOLVED / WARNINGS</span></div>
+          <div id="diagnostic-list"><p class="empty-note">No diagnostic data loaded.</p></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="truth-footer">
+      <div><span class="eyebrow">THE TRUTH CONTRACT</span><h2>Evidence, not decoration.</h2></div>
+      <p>Source-derived structure is distinct from authored explanation, unresolved diagnostics, and conceptual framing. Callbacks are captured as inert text; they are never executed. Unknown states and transitions stay unknown.</p>
+      <div class="truth-links">
+        <a href="https://github.com/TrentBest/Diagrams">Diagrams source ↗</a>
+        <a href="https://github.com/TrentBest/Diagrams/blob/development/docs/PAGES_EXPERIENCE.md">Experience brief ↗</a>
+        <a href="https://github.com/TrentBest/StoryBuilder/issues/26">StoryBuilder coordination ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <footer><span>THE SINGULARITY WORKSHOP</span><span>ARCHITECTURAL OBSERVATORY · SOURCE FIRST</span></footer>
+
+  <section class="arrival" id="arrival" aria-labelledby="arrival-title" aria-modal="true" role="dialog">
+    <div class="arrival-card">
+      <p class="eyebrow" id="arrival-kicker">ARRIVAL / 01</p>
+      <div class="arrival-symbol" aria-hidden="true">⌬</div>
+      <h2 id="arrival-title">Welcome to the Observatory.</h2>
+      <p id="arrival-copy">Here, diagrams are instruments. Every verified connection must lead back to source.</p>
+      <div class="arrival-progress"><span id="arrival-progress"></span></div>
+      <div class="arrival-actions">
+        <button class="button button-quiet" id="skip-arrival">Skip / Explore now</button>
+        <button class="button button-primary" id="next-arrival">Continue <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

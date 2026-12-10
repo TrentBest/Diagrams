@@ -52,6 +52,7 @@ jobs:
 
       - name: Extract real SingularityBot FSMs
         run: |
+          set -euo pipefail
           dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release --no-build -- \
             --source-root consumer \
             --source-repository TrentBest/TheSingularityWorkshop.SingularityBot \
@@ -62,3 +63,64 @@ jobs:
           test "$machine_count" -gt 0
           test "$integer_adapter_count" -gt 0
           echo "Extracted $machine_count FSM graph(s), including $integer_adapter_count BotFsmApi integer-backed graph(s)."
+
+      - name: Assemble and validate the Architectural Observatory
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/data
+          cp -R site/. _site/
+          cp "$RUNNER_TEMP/singularitybot-fsm-graphs.json" _site/data/fsm-graphs.json
+          cp "$RUNNER_TEMP/singularitybot-fsm-graphs.mmd" _site/data/fsm-graphs.mmd
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          graph_path = Path("_site/data/fsm-graphs.json")
+          graph = json.loads(graph_path.read_text(encoding="utf-8"))
+          machines = graph.get("Machines", [])
+          if not machines:
+              raise SystemExit("Pages artifact requires at least one source-derived machine.")
+          if graph.get("SourceSha") != "7f2c1f44e0666ef56c70ccf24e4715382197b2eb":
+              raise SystemExit("Consumer graph source SHA does not match the pinned checkout.")
+          if graph.get("ApiContractSha") != "7fd35ec00ad43762dc780f688f4c64a5f64fff31":
+              raise SystemExit("Graph API contract SHA does not match the pinned contract.")
+
+          record = {
+              "schema": "diagrams.pages-build.v1",
+              "repository": os.environ["REPOSITORY"],
+              "sourceSha": os.environ["SOURCE_SHA"],
+              "consumerRepository": graph["SourceRepository"],
+              "consumerSourceSha": graph["SourceSha"],
+              "apiContractRepository": graph["ApiContractRepository"],
+              "apiContractSha": graph["ApiContractSha"],
+              "workflow": "Diagrams validation",
+              "runId": os.environ["RUN_ID"],
+              "runAttempt": int(os.environ["RUN_ATTEMPT"]),
+              "runUrl": f'{os.environ["SERVER_URL"]}/{os.environ["REPOSITORY"]}/actions/runs/{os.environ["RUN_ID"]}',
+              "machineCount": len(machines),
+              "diagnosticCount": len(graph.get("Diagnostics", [])),
+          }
+          Path("_site/data/build.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+          PY
+          node --check _site/app.js
+          test -s _site/index.html
+          test -s _site/styles.css
+          test -s _site/data/fsm-graphs.json
+          test -s _site/data/fsm-graphs.mmd
+          test -s _site/data/build.json
+          grep -F 'The Architectural' _site/index.html
+          grep -F 'source-derived' _site/index.html
+          touch _site/.nojekyll
+
+      - name: Upload validated Pages artifact (no deployment)
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: _site
