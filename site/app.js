@@ -241,7 +241,21 @@ async function loadEvidence() {
   try {
     const [graphResponse, buildResponse] = await Promise.all([fetch("./data/fsm-graphs.json"),fetch("./data/build.json")]);
     if (!graphResponse.ok || !buildResponse.ok) throw new Error("Validated source artifacts are not available in this preview.");
-    state.document = await graphResponse.json(); state.build = await buildResponse.json();
+    const graph = await graphResponse.json();
+    const build = await buildResponse.json();
+    const validSha = (value) => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+    if (!Array.isArray(graph.Machines) || !Array.isArray(graph.Diagnostics) ||
+        !validSha(build.sourceSha) || !validSha(build.consumerSourceSha) || !validSha(build.apiContractSha) ||
+        graph.SourceRepository !== build.consumerRepository ||
+        graph.SourceSha !== build.consumerSourceSha ||
+        graph.ApiContractRepository !== build.apiContractRepository ||
+        graph.ApiContractSha !== build.apiContractSha ||
+        graph.Machines.length !== build.machineCount ||
+        graph.Diagnostics.length !== build.diagnosticCount) {
+      throw new Error("Graph data and build provenance do not describe the same validated source snapshot.");
+    }
+    state.document = graph;
+    state.build = build;
     $("source-sha").textContent=shaShort(state.build.sourceSha);
     $("source-link").href="https://github.com/"+state.build.repository+"/tree/"+state.build.sourceSha;
     $("consumer-sha").textContent=shaShort(state.build.consumerSourceSha);
