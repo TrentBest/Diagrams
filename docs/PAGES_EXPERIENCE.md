@@ -87,7 +87,7 @@ The delivery states must remain separate:
 
 The static Pages instrument and artifact-assembly workflow now exist on `development`. The first successful Pages artifact is **not yet verified**. The repository is private and Pages is not enabled. No deployment, public route, or live gallery is claimed.
 
-The seven latest documentation/Pages-triggered validation runs (#55–#61) failed before any job step because GitHub assigned no runner (`runner_id: 0`, empty step list). These results do not establish a source/build failure or a passing validation. A successful exact-head validation is required before artifact readiness can be claimed.
+The documentation/Pages-triggered exact-head validation attempts through run #62 failed before any job step because GitHub assigned no runner (`runner_id: 0`, empty step list). These results do not establish a source/build failure or a passing validation. A successful exact-head validation is required before artifact readiness can be claimed.
 
 ## First delivery gate
 

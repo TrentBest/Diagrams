@@ -192,7 +192,8 @@ async function loadEvidence() {
     state.document = await graphResponse.json(); state.build = await buildResponse.json();
     $("source-sha").textContent=shaShort(state.build.sourceSha);
     $("consumer-sha").textContent=shaShort(state.build.consumerSourceSha);
-    $("validation-state").textContent="BUILD + ARTIFACT VERIFIED";
+    $("api-sha").textContent=shaShort(state.build.apiContractSha);
+    $("validation-state").textContent="VERIFIED · RUN #" + state.build.runId;
     $("run-link").href=state.build.runUrl;
     $("artifact-status").textContent="Snapshot "+shaShort(state.build.consumerSourceSha);
     renderMachines(); renderMachine();
