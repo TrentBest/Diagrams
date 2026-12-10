@@ -50,7 +50,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Re
 
 The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
 
-Latest recorded exact-head validation before the current documentation-only commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. The newer documentation-triggered run #55 did not execute any job steps because GitHub assigned no runner; it is an infrastructure failure, not a build/test result. A retry is being requested.
+Latest successful exact-head validation before the current documentation-only commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. Documentation-triggered runs [#55](https://github.com/TrentBest/Diagrams/actions/runs/48441448577) and [#56](https://github.com/TrentBest/Diagrams/actions/runs/48442227108) both failed before executing any job steps (`runner_id: 0`, no runner assigned). Run #56 was retried once and failed the same way. These are GitHub runner-allocation failures, not build/test results; the next exact-head run must complete before the documentation changes are considered validated.
 
 ## Extract a consumer source tree
 
