@@ -50,7 +50,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Re
 
 The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
 
-Latest successful exact-head validation before the current documentation-only commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. Documentation-triggered runs [#55](https://github.com/TrentBest/Diagrams/actions/runs/48441448577) and [#56](https://github.com/TrentBest/Diagrams/actions/runs/48442227108) both failed before executing any job steps (`runner_id: 0`, no runner assigned). Run #56 was retried once and failed the same way. These are GitHub runner-allocation failures, not build/test results; the next exact-head run must complete before the documentation changes are considered validated.
+Latest successful exact-head validation before the current documentation-only commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. Documentation-triggered runs [#55](https://github.com/TrentBest/Diagrams/actions/runs/48441448577) and [#56](https://github.com/TrentBest/Diagrams/actions/runs/48442227108), plus [#57](https://github.com/TrentBest/Diagrams/actions/runs/48442347149), all failed before executing any job steps (`runner_id: 0`, no runner assigned). Run #56 was retried once and failed the same way. These are GitHub runner-allocation failures, not build/test results; the next exact-head run must complete before the documentation changes are considered validated.
 
 ## Extract a consumer source tree
 
@@ -81,6 +81,7 @@ The next useful expansion is not "more diagram types at any cost." It is stronge
 ## Architecture and evidence
 
 - [Engineering overview and extraction boundary](Overview.md)
+- [Architectural Observatory Pages experience brief](docs/PAGES_EXPERIENCE.md)
 - [FSM_API overview diagram](FSM_API_Overview.md)
 - [Validation workflow](.github/workflows/dotnet.yml)
 - [Source extraction work and acceptance criteria](https://github.com/TrentBest/Diagrams/issues/2)
