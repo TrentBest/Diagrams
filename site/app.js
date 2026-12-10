@@ -9,26 +9,74 @@ const beats = [
   ["PROOF / 04","Follow every edge to its origin.","Select a machine element or diagnostic. Inspect its exact source span, source revision, and evidence classification."]
 ];
 let beatIndex = 0;
+let arrivalReturnFocus = null;
+const arrivalBackground = [...document.querySelectorAll(".masthead, main, body > footer")];
 
+function setArrivalBackgroundInert(inert) {
+  arrivalBackground.forEach((element) => {
+    element.inert = inert;
+    if (inert) element.setAttribute("aria-hidden", "true");
+    else element.removeAttribute("aria-hidden");
+  });
+}
+function arrivalFocusableElements() {
+  return [...$("arrival").querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true");
+}
 function showArrival(index = 0) {
+  const dialog = $("arrival");
+  const opening = dialog.hidden;
+  if (opening) {
+    arrivalReturnFocus = document.activeElement;
+    dialog.hidden = false;
+    setArrivalBackgroundInert(true);
+  }
   beatIndex = index;
-  $("arrival").hidden = false;
   $("arrival-kicker").textContent = beats[index][0];
   $("arrival-title").textContent = beats[index][1];
   $("arrival-copy").textContent = beats[index][2];
   $("arrival-progress").style.width = ((index + 1) / beats.length * 100) + "%";
   $("next-arrival").textContent = index === beats.length - 1 ? "Enter observatory →" : "Continue →";
-  $("skip-arrival").focus();
+  if (opening) $("skip-arrival").focus();
 }
 function closeArrival() {
-  $("arrival").hidden = true;
-  const target = $("machine-list").querySelector("button") || $("graph-stage");
+  const dialog = $("arrival");
+  if (dialog.hidden) return;
+  dialog.hidden = true;
+  setArrivalBackgroundInert(false);
+  const fallback = $("machine-list").querySelector("button") || $("graph-stage");
+  const target = arrivalReturnFocus && arrivalReturnFocus !== document.body && arrivalReturnFocus.isConnected
+    ? arrivalReturnFocus
+    : fallback;
+  arrivalReturnFocus = null;
   target.focus();
 }
 $("next-arrival").addEventListener("click", () => beatIndex === beats.length - 1 ? closeArrival() : showArrival(beatIndex + 1));
 $("skip-arrival").addEventListener("click", closeArrival);
 $("explore-now").addEventListener("click", closeArrival);
-document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("arrival").hidden) closeArrival(); });
+document.addEventListener("keydown", (event) => {
+  const dialog = $("arrival");
+  if (dialog.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeArrival();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = arrivalFocusableElements();
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 $("replay-arrival").addEventListener("click", () => showArrival(0));
 $("replay-small").addEventListener("click", () => showArrival(0));
 showArrival(0);
@@ -171,12 +219,12 @@ function renderGraph(machine, stage) {
   svg.append(edgeLayer);
   states.forEach((s,i)=>{
     const p=pos.get(s.Name), initial=s.Name===machine.InitialState;
-    const g=svgElement("g",{class:"graph-node"+(initial?" initial":"") ,tabindex:"0",role:"button","aria-label":"State "+s.Name});
+    const g=svgElement("g",{class:"graph-node"+(initial?" initial":"") ,tabindex:"0",role:"button","aria-pressed":"false","aria-label":"State "+s.Name});
     g.append(svgElement("rect",{x:p.x,y:p.y,width:150,height:84}));
     const kicker=svgElement("text",{x:p.x+12,y:p.y+20,class:"node-kicker"});kicker.textContent=initial?"INITIAL STATE":"DECLARED STATE";g.append(kicker);
     const label=svgElement("text",{x:p.x+12,y:p.y+48});label.textContent=s.Name;g.append(label);
     const sub=svgElement("text",{x:p.x+12,y:p.y+67,class:"node-kicker"});sub.textContent="SOURCE LINKED";g.append(sub);
-    const select=()=>{state.selected=s.Name;document.querySelectorAll(".graph-node").forEach(n=>n.classList.remove("selected"));g.classList.add("selected");showDetail(s.Name,initial?"INITIAL STATE · SOURCE-DERIVED":"DECLARED STATE · SOURCE-DERIVED",s.Source,"Callbacks are captured as inert source expressions; they are not executed by the extractor.");};
+    const select=()=>{state.selected=s.Name;document.querySelectorAll(".graph-node").forEach(n=>{n.classList.remove("selected");n.setAttribute("aria-pressed","false");});g.classList.add("selected");g.setAttribute("aria-pressed","true");showDetail(s.Name,initial?"INITIAL STATE · SOURCE-DERIVED":"DECLARED STATE · SOURCE-DERIVED",s.Source,"Callbacks are captured as inert source expressions; they are not executed by the extractor.");};
     g.addEventListener("click",select);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select();}});
     svg.append(g);
   });
@@ -198,11 +246,13 @@ async function loadEvidence() {
     $("api-sha").textContent=shaShort(state.build.apiContractSha);
     $("api-link").href="https://github.com/"+state.build.apiContractRepository+"/tree/"+state.build.apiContractSha;
     $("validation-state").textContent="VERIFIED · RUN #" + state.build.runId;
+    $("site-status").querySelector("span").textContent="OBSERVATORY / LIVE";
     $("run-link").href=state.build.runUrl;
     $("artifact-status").textContent="Snapshot "+shaShort(state.build.consumerSourceSha);
     renderMachines(); renderMachine();
   } catch(error) {
     $("artifact-status").textContent="No validated artifact";
+    $("site-status").querySelector("span").textContent="OBSERVATORY / PREVIEW";
     $("validation-state").textContent="Preview / data unavailable";
     $("machine-list").replaceChildren(textElement("p",error.message,"empty-note"));
     $("graph-stage").replaceChildren(textElement("div","The instrument has no validated source snapshot yet. This is an empty-state preview, not fabricated graph data.","graph-placeholder"));
