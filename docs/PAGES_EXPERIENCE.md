@@ -23,7 +23,7 @@ The initial consumer proof used the first pinned SingularityBot source fixture:
 - Consumer: `TrentBest/TheSingularityWorkshop.SingularityBot`
 - Consumer source revision: `7f2c1f44e0666ef56c70ccf24e4715382197b2eb`
 - FSM_API contract revision: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`
-- Initial implementation validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The documentation alignment was revalidated and redeployed by [run #70](https://github.com/TrentBest/Diagrams/actions/runs/48447225054). The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
+- Initial implementation validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The documentation alignment was revalidated and redeployed by [run #70](https://github.com/TrentBest/Diagrams/actions/runs/48447225054). The latest exact-head build, extraction, artifact validation, and CiAi Pages deployment passed in [run #80](https://github.com/TrentBest/Diagrams/actions/runs/48455420720) at Diagrams source `4561ebc21bcb1ba267210c1816b77f01615f220b`. The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
 
 The current pinned consumer snapshot is `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`. The FSM_API builder/factory contract remains pinned to `7fd35ec00ad43762dc780f688f4c64a5f64fff31`; the relevant factory and builder declarations are unchanged at the current API development head, while later runtime changes remain outside this syntax-extraction contract.
 
@@ -97,6 +97,6 @@ Remaining acceptance:
 - observe the deployed public route and confirm the live page loads its matching `data/build.json`;
 - exercise machine selection, state/transition/diagnostic inspection, source links, and the empty-data fallback;
 - test keyboard navigation, reduced-motion, narrow layout, and operation without optional external resources;
-- obtain StoryBuilder's destination-roster placement and handoff confirmation.
+- obtain StoryBuilder's destination-roster placement and handoff confirmation. The owner brief and current exact-head evidence have been submitted to [StoryBuilder issue #21](https://github.com/TrentBest/StoryBuilder/issues/21); the shared roster remains StoryBuilder-owned.
 
 The repository is already public and Pages-enabled. Successful pushes to `development` trigger the validated artifact deployment; pull-request builds remain non-publishing. This authorization does not extend to package releases, master promotion, or branch deletion.
