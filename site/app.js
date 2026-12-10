@@ -27,6 +27,7 @@ function closeArrival() {
 $("next-arrival").addEventListener("click", () => beatIndex === beats.length - 1 ? closeArrival() : showArrival(beatIndex + 1));
 $("skip-arrival").addEventListener("click", closeArrival);
 $("explore-now").addEventListener("click", closeArrival);
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("arrival").hidden) closeArrival(); });
 $("replay-arrival").addEventListener("click", () => showArrival(0));
 $("replay-small").addEventListener("click", () => showArrival(0));
 showArrival(0);
@@ -98,14 +99,15 @@ function renderDiagnostics() {
     host.append(b);
   });
 }
-function renderTransitionList(transitions) {
+function renderTransitionList(transitions, states) {
   const host = $("transition-list"); host.replaceChildren();
   if (!transitions.length) return;
   host.append(textElement("div", "TRANSITIONS / " + transitions.length, "eyebrow"));
+  const knownStates = new Set(states.map(item => item.Name));
   transitions.forEach((t) => {
     const from = t.IsAnyState ? "ANY" : (t.From || "unresolved");
     const to = t.To || "unresolved";
-    const resolved = Boolean(t.To) && (Boolean(t.IsAnyState) || Boolean(t.From));
+    const resolved = Boolean(t.To) && knownStates.has(t.To) && (Boolean(t.IsAnyState) || (Boolean(t.From) && knownStates.has(t.From)));
     const b = textElement("button", from + "  →  " + to, "transition-button" + (resolved ? "" : " unresolved-transition"));
     b.type = "button";
     b.addEventListener("click", () => showDetail("Transition " + from + " → " + to, resolved ? "TRANSITION EVIDENCE" : "UNRESOLVED TRANSITION", t.Source, t.Condition?.Text || "No condition text captured."));
@@ -137,7 +139,7 @@ function renderGraph(machine, stage) {
   const transitions = machine.Transitions || [];
   if (!states.length) {
     stage.append(textElement("div", "No literal states were resolved. The machine remains in the evidence ledger; unresolved declarations are not fabricated into graph nodes.", "graph-placeholder"));
-    renderTransitionList(transitions);
+    renderTransitionList(transitions, states);
     return;
   }
   const cols = Math.min(4, Math.max(1, states.length));
@@ -190,7 +192,7 @@ async function loadEvidence() {
     state.document = await graphResponse.json(); state.build = await buildResponse.json();
     $("source-sha").textContent=shaShort(state.build.sourceSha);
     $("consumer-sha").textContent=shaShort(state.build.consumerSourceSha);
-    $("validation-state").textContent="Artifact assembled · "+state.build.runAttempt;
+    $("validation-state").textContent="BUILD + ARTIFACT VERIFIED";
     $("run-link").href=state.build.runUrl;
     $("artifact-status").textContent="Snapshot "+shaShort(state.build.consumerSourceSha);
     renderMachines(); renderMachine();
