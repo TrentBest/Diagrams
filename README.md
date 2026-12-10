@@ -2,6 +2,8 @@
 
 # Diagrams — the Workshop's source-derived architectural observatory
 
+<https://trentbest.github.io/Diagrams/> — **Enter the live Architectural Observatory.**
+
 Diagrams turns selected, explicitly supported source declarations into inspectable graph evidence. Its first domain is finite-state-machine definitions: machines, states, initial-state declarations, transitions, processing metadata, diagnostics, and source provenance.
 
 It is an **active development repository**. Work happens on `development`; `master` remains the release-aligned branch.
@@ -50,7 +52,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Re
 
 The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
 
-**Latest exact-head validation and Pages artifact:** [Actions run #68, attempt 2](https://github.com/TrentBest/Diagrams/actions/runs/48443133843) passed on `a1bc7e9e09c3855e1111cffe362d3ef4d42a0f62`. Build, extractor fixtures, pinned SingularityBot checkout, real-consumer extraction, artifact assembly, and upload all succeeded. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 explicit diagnostics; its SHA-256 is `6eb9e872f5779a0bd9c661d0a757c9625ee023601895fb5cfb0bf7d14df107d9`. The first attempt could not allocate a runner; retry attempt 2 completed successfully.
+**Latest exact-head validation and publication:** [Actions run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966) passed on `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`, including build, extractor fixtures, pinned SingularityBot checkout, real-consumer extraction, Pages artifact assembly/upload, and the CiAi Pages deployment. The deployed artifact contains 21 machines, 73 states, 124 transitions, and 5 explicit diagnostics. Artifact SHA-256: `8e568a1a8a00759c241b601a93962e0735be0ac4e003afcbc8b34a8f622d573c`. The public destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
 
 ## Extract a consumer source tree
 
@@ -90,4 +92,4 @@ The next useful expansion is not "more diagram types at any cost." It is stronge
 
 ## Status
 
-**Active engineering / source-derived FSM diagrams.** The repository is public and GitHub Pages is enabled. A validated artifact was successfully built and inspected at run #68; subsequent successful pushes to `development` publish through CiAi. No package release is performed. StoryBuilder destination-roster acceptance and browser review remain outstanding.
+**Active engineering / source-derived FSM diagrams.** The repository is public and GitHub Pages is enabled. The Observatory was deployed successfully at [trentbest.github.io/Diagrams](https://trentbest.github.io/Diagrams/) by run #69. Subsequent successful pushes to `development` publish through CiAi. No package release is performed. StoryBuilder destination-roster acceptance and hands-on browser review remain outstanding.

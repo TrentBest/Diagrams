@@ -7,7 +7,7 @@
 **Technical authority:** Diagrams  
 **Narrative / continuity authority:** StoryBuilder  
 **Primary interaction mode:** source-inspection cockpit / instrument panel  
-**Status:** browser instrument implemented; exact-head Pages artifact verified; deployment automation wired; StoryBuilder roster acceptance and browser review pending
+**Status:** live public Pages destination deployed; exact-head artifact verified; StoryBuilder roster acceptance and hands-on browser review pending
 
 ## Visitor promise
 
@@ -23,7 +23,7 @@ The first consumer proof is the pinned SingularityBot source fixture:
 - Consumer: `TrentBest/TheSingularityWorkshop.SingularityBot`
 - Consumer source revision: `7f2c1f44e0666ef56c70ccf24e4715382197b2eb`
 - FSM_API contract revision: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`
-- Latest exact-head validation and artifact: [Diagrams run #68, attempt 2](https://github.com/TrentBest/Diagrams/actions/runs/48443133843), source `a1bc7e9e09c3855e1111cffe362d3ef4d42a0f62`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly, and upload passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics.
+- Latest exact-head validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
 
 Each Pages build generates its data from the checked-out source in that same workflow run and stamps the actual Diagrams source SHA, consumer SHA, API contract SHA, workflow run ID, and run attempt into the artifact. Do not copy a stale JSON/Mermaid fixture into the site and present it as current.
 
@@ -85,7 +85,7 @@ The delivery states must remain separate:
 5. The public route is observed.
 6. Browser interaction and accessibility are independently exercised.
 
-The repository is public and GitHub Pages is enabled. The exact-head artifact from run #68 attempt 2 was successfully assembled, uploaded, and inspected. It contains 21 source-derived machines, 73 states, 124 transitions, and 5 diagnostics, with the source and consumer revisions stamped in `data/build.json`. A separate reusable CiAi deployment job is now wired to publish only after a successful `development` push. The public route and real-browser interaction/accessibility still require post-deployment acceptance; no package release is involved.
+The repository is public and GitHub Pages is enabled. The exact-head artifact from run #69 was assembled, uploaded, inspected, and deployed successfully. It contains 21 source-derived machines, 73 states, 124 transitions, and 5 diagnostics, with the source and consumer revisions stamped in `data/build.json`. The public route is live at [https://trentbest.github.io/Diagrams/](https://trentbest.github.io/Diagrams/). Real-browser interaction/accessibility acceptance and StoryBuilder's roster decision remain outstanding; no package release is involved.
 
 ## First delivery gate
 
