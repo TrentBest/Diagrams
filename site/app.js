@@ -146,7 +146,7 @@ function renderGraph(machine, stage) {
   const cols = Math.min(4, Math.max(1, states.length));
   const rows = Math.ceil(states.length / cols);
   const width = Math.max(620, cols * 205 + 80), height = Math.max(330, rows * 132 + 105);
-  const svg = svgElement("svg", {viewBox:"0 0 " + width + " " + height, role:"img", "aria-label":"Extracted finite-state machine graph"});
+  const svg = svgElement("svg", {viewBox:"0 0 " + width + " " + height, role:"group", "aria-label":"Extracted finite-state machine graph"});
   const defs = svgElement("defs");
   const marker = svgElement("marker",{id:"arrow",viewBox:"0 0 10 10",refX:"8",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto-start-reverse"});
   marker.append(svgElement("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#70aab9"})); defs.append(marker); svg.append(defs);
@@ -181,7 +181,7 @@ function renderGraph(machine, stage) {
     svg.append(g);
   });
   stage.append(svg);
-  renderTransitionList(transitions);
+  renderTransitionList(transitions, states);
   if(transitions.some(t=>!t.To||(!t.IsAnyState&&!t.From)||!pos.has(t.To)||(!t.IsAnyState&&!pos.has(t.From)))) {
     stage.append(textElement("p","Some transitions have unresolved endpoints. They remain in the diagnostic ledger and are not drawn as verified edges.","empty-note"));
   }

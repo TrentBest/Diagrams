@@ -50,7 +50,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Re
 
 The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
 
-Latest successful exact-head analyzer validation before the current Observatory implementation and documentation commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. Documentation-triggered runs [#55](https://github.com/TrentBest/Diagrams/actions/runs/48441448577) and [#56](https://github.com/TrentBest/Diagrams/actions/runs/48442227108), plus [#57](https://github.com/TrentBest/Diagrams/actions/runs/48442347149), all failed before executing any job steps (`runner_id: 0`, no runner assigned). Run #56 was retried once and failed the same way. These are GitHub runner-allocation failures, not build/test results; the next exact-head run must complete before the documentation changes are considered validated.
+**Latest exact-head validation and Pages artifact:** [Actions run #68, attempt 2](https://github.com/TrentBest/Diagrams/actions/runs/48443133843) passed on `a1bc7e9e09c3855e1111cffe362d3ef4d42a0f62`. Build, extractor fixtures, pinned SingularityBot checkout, real-consumer extraction, artifact assembly, and upload all succeeded. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 explicit diagnostics; its SHA-256 is `6eb9e872f5779a0bd9c661d0a757c9625ee023601895fb5cfb0bf7d14df107d9`. The first attempt could not allocate a runner; retry attempt 2 completed successfully.
 
 ## Extract a consumer source tree
 
@@ -64,7 +64,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
   --output artifacts/fsm-graphs.json
 ```
 
-The command writes both `fsm-graphs.json` and the sibling `fsm-graphs.mmd`. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. Artifact assembly is not deployment.
+The command writes both `fsm-graphs.json` and the sibling `fsm-graphs.mmd`. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. The workflow uploads that artifact, then a separate CiAi deployment job publishes it on successful pushes to `development`. Pull-request validation does not deploy. Package publication is unrelated and is not performed.
 
 ## Current limits and next steps
 
@@ -74,7 +74,7 @@ This is an initial syntax-based extraction slice, not a complete C# semantic or 
 - The analyzer does not yet use a configured Roslyn compilation/reference set for compiler-grade symbol binding.
 - Runtime values, arbitrary wrappers, and unsupported integer-backed builder forms remain explicit diagnostics.
 - The pinned FSM_API contract revision and pinned real-consumer fixture must be deliberately reviewed when their source contracts change.
-- The browser-based Architectural Observatory and its artifact-assembly workflow now exist on `development`. Its first successful exact-head Pages artifact has not yet been verified; publication remains a separate governed action. The gallery must retain exact source revisions, link graph elements to owning source, and distinguish verified structure from unresolved evidence.
+- The browser-based Architectural Observatory and its source-stamped Pages artifact are implemented. The first exact-head artifact has been generated and inspected successfully; successful pushes to `development` now publish it through the shared CiAi Pages deployment workflow. The gallery retains exact source revisions, links graph elements to owning source, and distinguishes verified structure from unresolved evidence. Browser interaction/accessibility acceptance remains a separate review gate.
 
 The next useful expansion is not "more diagram types at any cost." It is stronger, reviewable source provenance and consumer coverage, followed by an optional renderer adapter once GUI's generic contract is available on an accepted baseline.
 
@@ -90,4 +90,4 @@ The next useful expansion is not "more diagram types at any cost." It is stronge
 
 ## Status
 
-**Active engineering / source-derived FSM diagrams.** No package release or public Pages deployment is claimed. Narrative placement and a public diagram gallery remain coordination and delivery work, not completed capabilities.
+**Active engineering / source-derived FSM diagrams.** The repository is public and GitHub Pages is enabled. A validated artifact was successfully built and inspected at run #68; subsequent successful pushes to `development` publish through CiAi. No package release is performed. StoryBuilder destination-roster acceptance and browser review remain outstanding.

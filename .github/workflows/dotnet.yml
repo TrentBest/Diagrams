@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: diagrams-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -120,7 +120,16 @@ jobs:
           grep -Fi 'source-derived' _site/index.html
           touch _site/.nojekyll
 
-      - name: Upload validated Pages artifact (no deployment)
+      - name: Upload validated Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: _site
+
+  publish-pages:
+    name: Publish the validated Architectural Observatory
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development'
+    needs: [build]
+    permissions:
+      pages: write
+      id-token: write
+    uses: TrentBest/TheSingularityWorkshop.CiAi/.github/workflows/deploy-pages.yml@1f47f5b2a3e806ba0ab70fcc2d5ca53e48bdabdf

@@ -7,7 +7,7 @@
 **Technical authority:** Diagrams  
 **Narrative / continuity authority:** StoryBuilder  
 **Primary interaction mode:** source-inspection cockpit / instrument panel  
-**Status:** design brief and first browser instrument implemented; first successful Pages artifact not yet verified
+**Status:** browser instrument implemented; exact-head Pages artifact verified; deployment automation wired; StoryBuilder roster acceptance and browser review pending
 
 ## Visitor promise
 
@@ -23,9 +23,9 @@ The first consumer proof is the pinned SingularityBot source fixture:
 - Consumer: `TrentBest/TheSingularityWorkshop.SingularityBot`
 - Consumer source revision: `7f2c1f44e0666ef56c70ccf24e4715382197b2eb`
 - FSM_API contract revision: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`
-- Last successful exact-head analyzer validation before the current documentation-only commits: [Diagrams run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), source `8ae7458e65663790143c4a4ec35796bb39734cd4`.
+- Latest exact-head validation and artifact: [Diagrams run #68, attempt 2](https://github.com/TrentBest/Diagrams/actions/runs/48443133843), source `a1bc7e9e09c3855e1111cffe362d3ef4d42a0f62`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly, and upload passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics.
 
-A future Pages build must generate its data from the checked-out source in that same workflow run and stamp the actual Diagrams source SHA, consumer SHA, API contract SHA, workflow run ID, and artifact build time into the artifact. Do not copy a stale JSON/Mermaid fixture into the site and present it as current.
+Each Pages build generates its data from the checked-out source in that same workflow run and stamps the actual Diagrams source SHA, consumer SHA, API contract SHA, workflow run ID, and run attempt into the artifact. Do not copy a stale JSON/Mermaid fixture into the site and present it as current.
 
 ## Proposed arrival and handoff
 
@@ -47,7 +47,7 @@ The first useful screen should contain:
 - **Machine index:** extracted machine names, processing rate/group, runtime backend, and initial-state evidence.
 - **Graph projection:** states and directed transitions; unresolved endpoints remain visibly unresolved and are never silently converted into states or verified edges.
 - **Source inspector:** exact file, start/end line and column, offsets, and a link to the exact source revision where a stable GitHub URL can be formed.
-- **Diagnostic ledger:** code, severity, message, and source location; filtering a diagnostic highlights only the evidence actually associated with it.
+- **Diagnostic ledger:** code, severity, message, and source location; selecting a diagnostic opens its captured evidence in the inspector. The UI does not infer additional graph associations.
 - **Truth legend:** source-derived/verified, authored annotation, unresolved diagnostic, and conceptual framing are visually distinct.
 
 The graph is a projection of the extracted JSON. Mermaid may be used as the first renderer, with a readable tabular/list alternative when JavaScript or the Mermaid CDN is unavailable. The site must not claim a GUI.SVG, Renderer, Visualize, or live FSM runtime integration until that integration exists and is independently validated.
@@ -81,23 +81,18 @@ The delivery states must remain separate:
 1. Analyzer implementation exists.
 2. Exact-revision build, fixture tests, and pinned consumer extraction pass.
 3. Pages artifact is assembled and inspected.
-4. Publication is explicitly authorized through the repository's governed workflow.
-5. Public route is observed.
+4. The CiAi deployment job publishes only after the build job succeeds on a `development` push.
+5. The public route is observed.
 6. Browser interaction and accessibility are independently exercised.
 
-The static Pages instrument and artifact-assembly workflow now exist on `development`. The first successful Pages artifact is **not yet verified**. The repository is private and Pages is not enabled. No deployment, public route, or live gallery is claimed.
-
-The documentation/Pages-triggered exact-head validation attempts through run #63 failed before any job step because GitHub assigned no runner (`runner_id: 0`, empty step list). These results do not establish a source/build failure or a passing validation. A successful exact-head validation is required before artifact readiness can be claimed.
+The repository is public and GitHub Pages is enabled. The exact-head artifact from run #68 attempt 2 was successfully assembled, uploaded, and inspected. It contains 21 source-derived machines, 73 states, 124 transitions, and 5 diagnostics, with the source and consumer revisions stamped in `data/build.json`. A separate reusable CiAi deployment job is now wired to publish only after a successful `development` push. The public route and real-browser interaction/accessibility still require post-deployment acceptance; no package release is involved.
 
 ## First delivery gate
 
-Before asking for publication configuration:
-- complete and exact-head validate the static instrument and generated-data contract;
-- generate its data from the pinned consumer source during the Pages build;
-- stamp exact source and workflow provenance into the artifact;
-- validate graph/source/diagnostic links and the empty-data fallback;
-- test keyboard, reduced-motion, narrow layout, and no-CDN fallback;
-- assemble and inspect the `github-pages` artifact without deploying it;
-- coordinate destination placement and handoff with StoryBuilder.
+Remaining acceptance:
+- observe the deployed public route and confirm the live page loads its matching `data/build.json`;
+- exercise machine selection, state/transition/diagnostic inspection, source links, and the empty-data fallback;
+- test keyboard navigation, reduced-motion, narrow layout, and operation without optional external resources;
+- obtain StoryBuilder's destination-roster placement and handoff confirmation.
 
-Only after those gates pass should Diagrams ask for the repository to be made public and Pages publication configured. The deploy action remains a separate, explicit authorization and is not part of ordinary validation.
+The repository is already public and Pages-enabled. Successful pushes to `development` trigger the validated artifact deployment; pull-request builds remain non-publishing. This authorization does not extend to package releases, master promotion, or branch deletion.
