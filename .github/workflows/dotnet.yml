@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: TrentBest/TheSingularityWorkshop.SingularityBot
-          ref: 7f2c1f44e0666ef56c70ccf24e4715382197b2eb
+          ref: 19b0d93134cb1b46465d2cb52f8121c32957ef3c
           path: consumer
           sparse-checkout: |
             src/SingularityBot
