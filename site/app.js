@@ -6,7 +6,8 @@ const beats = [
   ["ARRIVAL / 01","Welcome to the Observatory.","Here, diagrams are instruments. Every verified connection must lead back to source."],
   ["PURPOSE / 02","A picture is not proof.","Diagrams extracts supported finite-state-machine declarations from pinned C# source. It does not execute the consumer or invent missing structure."],
   ["COMPOSITION / 03","One Workshop. Clear boundaries.","Diagrams owns FSM extraction. GUI owns generic semantic contracts. StoryBuilder owns the visitor journey. Evidence stays with the repository that produces it."],
-  ["PROOF / 04","Follow every edge to its origin.","Select a machine element or diagnostic. Inspect its exact source span, source revision, and evidence classification."]
+  ["PROOF / 04","Follow every edge to its origin.","Select a machine element or diagnostic. Inspect its exact source span, source revision, and evidence classification."],
+  ["HANDOFF / 05","The instrument is yours.","Choose a machine, follow a state or transition, and open the exact source evidence behind each claim."]
 ];
 let beatIndex = 0;
 let arrivalReturnFocus = null;
