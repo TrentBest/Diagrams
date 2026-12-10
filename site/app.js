@@ -22,7 +22,8 @@ function showArrival(index = 0) {
 }
 function closeArrival() {
   $("arrival").hidden = true;
-  $("explore-now").focus();
+  const target = $("machine-list").querySelector("button") || $("graph-stage");
+  target.focus();
 }
 $("next-arrival").addEventListener("click", () => beatIndex === beats.length - 1 ? closeArrival() : showArrival(beatIndex + 1));
 $("skip-arrival").addEventListener("click", closeArrival);
@@ -191,8 +192,11 @@ async function loadEvidence() {
     if (!graphResponse.ok || !buildResponse.ok) throw new Error("Validated source artifacts are not available in this preview.");
     state.document = await graphResponse.json(); state.build = await buildResponse.json();
     $("source-sha").textContent=shaShort(state.build.sourceSha);
+    $("source-link").href="https://github.com/"+state.build.repository+"/tree/"+state.build.sourceSha;
     $("consumer-sha").textContent=shaShort(state.build.consumerSourceSha);
+    $("consumer-link").href="https://github.com/"+state.build.consumerRepository+"/tree/"+state.build.consumerSourceSha;
     $("api-sha").textContent=shaShort(state.build.apiContractSha);
+    $("api-link").href="https://github.com/"+state.build.apiContractRepository+"/tree/"+state.build.apiContractSha;
     $("validation-state").textContent="VERIFIED · RUN #" + state.build.runId;
     $("run-link").href=state.build.runUrl;
     $("artifact-status").textContent="Snapshot "+shaShort(state.build.consumerSourceSha);

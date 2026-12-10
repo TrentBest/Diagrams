@@ -6,3 +6,5 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 .transition-list{display:flex;gap:7px;flex-wrap:wrap;padding:14px 0 2px}.transition-list .eyebrow{width:100%;margin-bottom:2px}.transition-button{border:1px solid #29485b;background:#0e2232;color:#b9d0dc;border-radius:3px;padding:7px 9px;font:9px "DM Mono",monospace;cursor:pointer}.transition-button:hover{border-color:var(--cyan);color:white}.transition-button.unresolved-transition{border-style:dashed;border-color:var(--red);color:#f0b0aa}
+
+.evidence-strip a{text-decoration:none;min-width:0}.evidence-strip a:hover strong{color:var(--cyan)}

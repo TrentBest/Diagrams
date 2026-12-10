@@ -40,9 +40,9 @@
     </section>
 
     <section class="evidence-strip" aria-label="Build evidence">
-      <div><span class="eyebrow">DIAGRAMS SOURCE</span><strong id="source-sha">Awaiting build evidence</strong></div>
-      <div><span class="eyebrow">CONSUMER SNAPSHOT</span><strong id="consumer-sha">Pinned SingularityBot</strong></div>
-      <div><span class="eyebrow">API CONTRACT</span><strong id="api-sha">Pinned contract</strong></div>
+      <div><span class="eyebrow">DIAGRAMS SOURCE</span><a id="source-link" href="#" target="_blank" rel="noreferrer"><strong id="source-sha">Awaiting build evidence</strong></a></div>
+      <div><span class="eyebrow">CONSUMER SNAPSHOT</span><a id="consumer-link" href="#" target="_blank" rel="noreferrer"><strong id="consumer-sha">Pinned SingularityBot</strong></a></div>
+      <div><span class="eyebrow">API CONTRACT</span><a id="api-link" href="#" target="_blank" rel="noreferrer"><strong id="api-sha">Pinned contract</strong></a></div>
       <div><span class="eyebrow">VALIDATION</span><strong id="validation-state">Artifact not yet verified</strong></div>
       <a id="run-link" class="evidence-link" href="https://github.com/TrentBest/Diagrams/actions" target="_blank" rel="noreferrer">Inspect workflow ↗</a>
     </section>
@@ -67,7 +67,7 @@
           <div><h2 id="machine-title">Source graph</h2><p id="machine-subtitle" class="muted">A pinned consumer snapshot will populate this instrument.</p></div>
           <button class="icon-button" id="replay-small" aria-label="Replay arrival" title="Replay arrival">↺</button>
         </div>
-        <div id="graph-stage" class="graph-stage" role="region" aria-label="Machine state graph">
+        <div id="graph-stage" class="graph-stage" tabindex="-1" role="region" aria-label="Machine state graph">
           <div class="graph-placeholder"><div class="placeholder-glyph">◇</div><strong>Awaiting extracted topology</strong><span>The graph is populated from the exact source revision recorded in the evidence strip.</span></div>
         </div>
         <div id="transition-list" class="transition-list" aria-label="Transitions"></div>
@@ -97,6 +97,9 @@
       <p>Source-derived structure is distinct from authored explanation, unresolved diagnostics, and conceptual framing. Callbacks are captured as inert text; they are never executed. Unknown states and transitions stay unknown.</p>
       <div class="truth-links">
         <a href="https://github.com/TrentBest/Diagrams">Diagrams source ↗</a>
+        <a href="https://github.com/TrentBest/FSM_API">FSM_API ↗</a>
+        <a href="https://github.com/TrentBest/TheSingularityWorkshop.SingularityBot">SingularityBot consumer ↗</a>
+        <a href="https://trentbest.github.io/StoryBuilder/">Return to StoryBuilder ↗</a>
         <a href="https://github.com/TrentBest/Diagrams/blob/development/docs/PAGES_EXPERIENCE.md">Experience brief ↗</a>
         <a href="https://github.com/TrentBest/StoryBuilder/issues/26">StoryBuilder coordination ↗</a>
       </div>
