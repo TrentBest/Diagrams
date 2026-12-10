@@ -17,7 +17,7 @@
     </a>
     <div class="masthead-right">
       <span class="eyebrow">SOURCE-DERIVED ARCHITECTURE</span>
-      <span class="live-indicator"><i></i> OBSERVATORY / STANDBY</span>
+      <span class="live-indicator" id="site-status" aria-live="polite"><i></i><span>OBSERVATORY / INITIALIZING</span></span>
     </div>
   </header>
 
@@ -108,7 +108,7 @@
 
   <footer><span>THE SINGULARITY WORKSHOP</span><span>ARCHITECTURAL OBSERVATORY · SOURCE FIRST</span></footer>
 
-  <section class="arrival" id="arrival" aria-labelledby="arrival-title" aria-modal="true" role="dialog">
+  <section class="arrival" id="arrival" hidden aria-labelledby="arrival-title" aria-describedby="arrival-copy" aria-modal="true" role="dialog">
     <div class="arrival-card">
       <p class="eyebrow" id="arrival-kicker">ARRIVAL / 01</p>
       <div class="arrival-symbol" aria-hidden="true">⌬</div>
