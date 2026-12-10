@@ -1,3 +1,5 @@
+![The Singularity Workshop animated moniker](https://raw.githubusercontent.com/TrentBest/TheSingularityWorkshop.Renderer/development/docs/assets/moniker.svg)
+
 # Diagrams — the Workshop's source-derived architectural observatory
 
 Diagrams turns selected, explicitly supported source declarations into inspectable graph evidence. Its first domain is finite-state-machine definitions: machines, states, initial-state declarations, transitions, processing metadata, diagnostics, and source provenance.
@@ -48,7 +50,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Re
 
 The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
 
-Latest recorded exact-head validation: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`.
+Latest recorded exact-head validation before the current documentation-only commits: [Actions run #54](https://github.com/TrentBest/Diagrams/actions/runs/47559039986), successful at `8ae7458e65663790143c4a4ec35796bb39734cd4`. The newer documentation-triggered run #55 did not execute any job steps because GitHub assigned no runner; it is an infrastructure failure, not a build/test result. A retry is being requested.
 
 ## Extract a consumer source tree
 
