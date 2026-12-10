@@ -8,3 +8,7 @@
 .transition-list{display:flex;gap:7px;flex-wrap:wrap;padding:14px 0 2px}.transition-list .eyebrow{width:100%;margin-bottom:2px}.transition-button{border:1px solid #29485b;background:#0e2232;color:#b9d0dc;border-radius:3px;padding:7px 9px;font:9px "DM Mono",monospace;cursor:pointer}.transition-button:hover{border-color:var(--cyan);color:white}.transition-button.unresolved-transition{border-style:dashed;border-color:var(--red);color:#f0b0aa}
 
 .evidence-strip a{text-decoration:none;min-width:0}.evidence-strip a:hover strong{color:var(--cyan)}
+
+.artifact-exports{display:flex;flex-wrap:wrap;gap:10px 18px;padding:14px 2px 2px;border-top:1px solid var(--line);margin-top:12px}
+.artifact-exports a{color:var(--cyan);font:10px 'DM Mono',monospace;text-decoration:none}
+.artifact-exports a:hover{text-decoration:underline;text-underline-offset:3px}

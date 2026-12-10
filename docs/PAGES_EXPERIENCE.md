@@ -19,11 +19,13 @@ The visitor should leave understanding both what the analyzer can prove and what
 
 The current `MermaidGenerator` CLI uses Roslyn syntax analysis to extract a deliberately bounded subset of FSM definitions. It emits renderer-neutral JSON and deterministic Mermaid, retaining source spans, source SHA, constant-resolution provenance, and unresolved diagnostics. It does not load consumer assemblies, execute callbacks, or claim runtime behavior from source text.
 
-The first consumer proof is the pinned SingularityBot source fixture:
+The initial consumer proof used the first pinned SingularityBot source fixture:
 - Consumer: `TrentBest/TheSingularityWorkshop.SingularityBot`
 - Consumer source revision: `7f2c1f44e0666ef56c70ccf24e4715382197b2eb`
 - FSM_API contract revision: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`
 - Initial implementation validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The documentation alignment was revalidated and redeployed by [run #70](https://github.com/TrentBest/Diagrams/actions/runs/48447225054). The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
+
+The current pinned consumer snapshot is `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`. The FSM_API builder/factory contract remains pinned to `7fd35ec00ad43762dc780f688f4c64a5f64fff31`; the relevant factory and builder declarations are unchanged at the current API development head, while later runtime changes remain outside this syntax-extraction contract.
 
 Each Pages build generates its data from the checked-out source in that same workflow run and stamps the actual Diagrams source SHA, consumer SHA, API contract SHA, workflow run ID, and run attempt into the artifact. Do not copy a stale JSON/Mermaid fixture into the site and present it as current.
 
@@ -46,11 +48,11 @@ The first useful screen should contain:
 - **Evidence header:** Diagrams source SHA, consumer repository/SHA, FSM_API contract SHA, workflow run, and build/test state.
 - **Machine index:** extracted machine names, processing rate/group, runtime backend, and initial-state evidence.
 - **Graph projection:** states and directed transitions; unresolved endpoints remain visibly unresolved and are never silently converted into states or verified edges.
-- **Source inspector:** exact file, start/end line and column, offsets, and a link to the exact source revision where a stable GitHub URL can be formed.
+- **Source inspector:** exact file, start/end line and column, and a link to the exact source revision where a stable GitHub URL can be formed.
 - **Diagnostic ledger:** code, severity, message, and source location; selecting a diagnostic opens its captured evidence in the inspector. The UI does not infer additional graph associations.
-- **Truth legend:** source-derived/verified, authored annotation, unresolved diagnostic, and conceptual framing are visually distinct.
+- **Truth contract:** source-derived states and resolved transitions are visually distinct from unresolved evidence; authored narrative remains outside the generated graph.
 
-The graph is a projection of the extracted JSON. Mermaid may be used as the first renderer, with a readable tabular/list alternative when JavaScript or the Mermaid CDN is unavailable. The site must not claim a GUI.SVG, Renderer, Visualize, or live FSM runtime integration until that integration exists and is independently validated.
+The current browser projection is a dependency-free SVG graph built directly from the extracted JSON. The companion Mermaid projection, graph JSON, and build-provenance JSON are downloadable from the instrument; the page does not load a Mermaid CDN. The site must not claim a GUI.SVG, Renderer, Visualize, or live FSM runtime integration until that integration exists and is independently validated.
 
 ## Accessibility and visitor control
 
@@ -72,7 +74,7 @@ The graph is a projection of the extracted JSON. Mermaid may be used as the firs
 | Build/test evidence, artifact assembly, publication policy and deployment | Repository workflow / CiAi |
 | Browser focus, keyboard, media permissions and local presentation | Pages host |
 
-The shared StoryBuilder destination register and roster are StoryBuilder-owned. This brief is a repository-owned proposal; it does not edit those records or create a competing canonical schema.
+The shared [StoryBuilder destination register](https://github.com/TrentBest/StoryBuilder/blob/development/site/destinations.json) and [repository experience roster](https://github.com/TrentBest/StoryBuilder/blob/development/docs/REPOSITORY_EXPERIENCE_ROSTER.md) are StoryBuilder-owned. This brief is a repository-owned proposal; it does not edit those records or create a competing canonical schema.
 
 ## Artifact and publication gates
 

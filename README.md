@@ -50,7 +50,7 @@ dotnet build Diagrams.sln --configuration Release --no-restore
 dotnet run --project MermaidGenerator/MermaidGenerator.csproj --configuration Release -- --self-test
 ```
 
-The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out a pinned SingularityBot production-source revision and verifies that real consumer FSMs are extracted, including a graph identified as `FSM_API.IntegerBacked via BotFsmApi`.
+The validation workflow runs those checks on pushes and pull requests targeting `development`. It also checks out the exact pinned SingularityBot production-source revision `19b0d93134cb1b46465d2cb52f8121c32957ef3c` and verifies that real consumer FSMs are extracted, including graphs identified as `FSM_API.IntegerBacked via BotFsmApi`. The FSM_API factory/builder contract is separately pinned to `7fd35ec00ad43762dc780f688f4c64a5f64fff31`; that pin is deliberate because the source declarations used by the extractor remain unchanged.
 
 **Initial implementation validation and publication:** [Actions run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966) passed on `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`, including build, extractor fixtures, pinned SingularityBot checkout, real-consumer extraction, Pages artifact assembly/upload, and the CiAi Pages deployment. The deployed artifact contains 21 machines, 73 states, 124 transitions, and 5 explicit diagnostics. Artifact SHA-256: `8e568a1a8a00759c241b601a93962e0735be0ac4e003afcbc8b34a8f622d573c`. The documentation alignment was then revalidated and redeployed by [run #70](https://github.com/TrentBest/Diagrams/actions/runs/48447225054). The public destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
 

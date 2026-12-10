@@ -69,10 +69,13 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   const first = focusable[0], last = focusable[focusable.length - 1];
-  if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+  if (!focusable.includes(document.activeElement)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  } else if (event.shiftKey && document.activeElement === first) {
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+  } else if (!event.shiftKey && document.activeElement === last) {
     event.preventDefault();
     first.focus();
   }

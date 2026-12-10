@@ -30,8 +30,8 @@ Run it against a checked-out source tree and supply the exact commit SHA represe
 
 ```bash
 dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
-  --source-root ../path/to/fsm-api-source \
-  --source-repository TrentBest/FSM_API \
+  --source-root ../path/to/consumer-source \
+  --source-repository TrentBest/TheSingularityWorkshop.SingularityBot \
   --source-sha <full-40-character-commit-sha> \
   --output artifacts/fsm-graphs.json
 ```
@@ -40,7 +40,7 @@ The command writes:
 - `fsm-graphs.json`: renderer-neutral FSM graph data, source spans, captured inert expressions, and diagnostics.
 - `fsm-graphs.mmd`: a deterministic Mermaid projection of the extracted graph.
 
-The consumer repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. The graph also records the FSM_API contract revision used to interpret builder semantics: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`. Callers are responsible for ensuring the source directory is an exact checkout of the declared consumer repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. After successful build and artifact upload, a separate reusable CiAi deployment job publishes the artifact on pushes to `development`; pull-request builds do not deploy.
+The consumer repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. The graph also records the FSM_API contract revision used to interpret builder semantics: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`. The current pinned consumer snapshot is `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`. The FSM_API contract pin remains at the audited revision because the factory and builder declarations used by this extractor are unchanged there; subsequent runtime and documentation changes are not silently substituted for the source contract. Callers are responsible for ensuring the source directory is an exact checkout of the declared consumer repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. After successful build and artifact upload, a separate reusable CiAi deployment job publishes the artifact on pushes to `development`; pull-request builds do not deploy.
 
 ### Current extraction boundary
 
@@ -63,7 +63,7 @@ Run the fixture suite with:
 dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- --self-test
 ```
 
-The repository validation workflow builds on .NET 10 and runs these fixture checks. It also sparse-checks out the production `src/SingularityBot` project from `TrentBest/TheSingularityWorkshop.SingularityBot@7f2c1f44e0666ef56c70ccf24e4715382197b2eb`, runs the same extractor against that exact source SHA, and asserts that it produces at least one graph and at least one `BotFsmApi` integer-backed graph. Generated JSON/Mermaid files are copied from the runner's temporary directory into the Pages artifact; they are not committed or written to the consumer repository. The artifact is deployed by the separate CiAi job only after a successful push build on `development`. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
+The repository validation workflow builds on .NET 10 and runs these fixture checks. It also sparse-checks out the production `src/SingularityBot` project from `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`, runs the same extractor against that exact source SHA, and asserts that it produces at least one graph and at least one `BotFsmApi` integer-backed graph. Generated JSON/Mermaid files are copied from the runner's temporary directory into the Pages artifact; they are not committed or written to the consumer repository. The artifact is deployed by the separate CiAi job only after a successful push build on `development`. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
 
 ## Authored legacy diagrams
 
