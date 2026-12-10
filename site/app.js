@@ -26,7 +26,7 @@ function closeArrival() {
 }
 $("next-arrival").addEventListener("click", () => beatIndex === beats.length - 1 ? closeArrival() : showArrival(beatIndex + 1));
 $("skip-arrival").addEventListener("click", closeArrival);
-$("explore-now").addEventListener("click", () => { showArrival(0); });
+$("explore-now").addEventListener("click", closeArrival);
 $("replay-arrival").addEventListener("click", () => showArrival(0));
 $("replay-small").addEventListener("click", () => showArrival(0));
 showArrival(0);
@@ -86,8 +86,7 @@ function renderMachines() {
 }
 function renderDiagnostics() {
   const all = state.document?.Diagnostics || [];
-  const machine = currentMachine();
-  const diagnostics = all.filter(d => !machine || !d.Source || d.Source.File === machine.Source?.File || true);
+  const diagnostics = all;
   state.diagnostics = diagnostics;
   $("diagnostic-count").textContent = String(diagnostics.length);
   const host = $("diagnostic-list"); host.replaceChildren();
@@ -99,6 +98,21 @@ function renderDiagnostics() {
     host.append(b);
   });
 }
+function renderTransitionList(transitions) {
+  const host = $("transition-list"); host.replaceChildren();
+  if (!transitions.length) return;
+  host.append(textElement("div", "TRANSITIONS / " + transitions.length, "eyebrow"));
+  transitions.forEach((t) => {
+    const from = t.IsAnyState ? "ANY" : (t.From || "unresolved");
+    const to = t.To || "unresolved";
+    const resolved = Boolean(t.To) && (Boolean(t.IsAnyState) || Boolean(t.From));
+    const b = textElement("button", from + "  →  " + to, "transition-button" + (resolved ? "" : " unresolved-transition"));
+    b.type = "button";
+    b.addEventListener("click", () => showDetail("Transition " + from + " → " + to, resolved ? "TRANSITION EVIDENCE" : "UNRESOLVED TRANSITION", t.Source, t.Condition?.Text || "No condition text captured."));
+    host.append(b);
+  });
+}
+
 function renderMachine() {
   const m = currentMachine();
   const stage = $("graph-stage"); stage.replaceChildren();
@@ -123,6 +137,7 @@ function renderGraph(machine, stage) {
   const transitions = machine.Transitions || [];
   if (!states.length) {
     stage.append(textElement("div", "No literal states were resolved. The machine remains in the evidence ledger; unresolved declarations are not fabricated into graph nodes.", "graph-placeholder"));
+    renderTransitionList(transitions);
     return;
   }
   const cols = Math.min(4, Math.max(1, states.length));
@@ -163,6 +178,7 @@ function renderGraph(machine, stage) {
     svg.append(g);
   });
   stage.append(svg);
+  renderTransitionList(transitions);
   if(transitions.some(t=>!t.To||(!t.IsAnyState&&!t.From)||!pos.has(t.To)||(!t.IsAnyState&&!pos.has(t.From)))) {
     stage.append(textElement("p","Some transitions have unresolved endpoints. They remain in the diagnostic ledger and are not drawn as verified edges.","empty-note"));
   }

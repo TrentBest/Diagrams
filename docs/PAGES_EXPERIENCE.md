@@ -7,7 +7,7 @@
 **Technical authority:** Diagrams  
 **Narrative / continuity authority:** StoryBuilder  
 **Primary interaction mode:** source-inspection cockpit / instrument panel  
-**Status:** design brief; no Pages site or artifact exists yet
+**Status:** design brief and first browser instrument implemented; first successful Pages artifact not yet verified
 
 ## Visitor promise
 
@@ -85,14 +85,14 @@ The delivery states must remain separate:
 5. Public route is observed.
 6. Browser interaction and accessibility are independently exercised.
 
-The current Pages state is **not built**. Diagrams has no Pages site or Pages artifact workflow yet. The repository is private and Pages is not enabled. No deployment, public route, or live gallery is claimed.
+The static Pages instrument and artifact-assembly workflow now exist on `development`. The first successful Pages artifact is **not yet verified**. The repository is private and Pages is not enabled. No deployment, public route, or live gallery is claimed.
 
 The three latest documentation-triggered validation runs (#55, #56, and #57) failed before any job step because GitHub assigned no runner (`runner_id: 0`, empty step list). These results do not establish a source/build failure or a passing validation. A successful exact-head validation is required before artifact readiness can be claimed.
 
 ## First delivery gate
 
 Before asking for publication configuration:
-- implement the static instrument and generated-data contract;
+- complete and exact-head validate the static instrument and generated-data contract;
 - generate its data from the pinned consumer source during the Pages build;
 - stamp exact source and workflow provenance into the artifact;
 - validate graph/source/diagnostic links and the empty-data fallback;

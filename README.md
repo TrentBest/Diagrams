@@ -64,7 +64,7 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
   --output artifacts/fsm-graphs.json
 ```
 
-The command writes both `fsm-graphs.json` and the sibling `fsm-graphs.mmd`. Generated files are local outputs. The current validation workflow does not commit them, publish them, or write to consumer repositories.
+The command writes both `fsm-graphs.json` and the sibling `fsm-graphs.mmd`. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. Artifact assembly is not deployment.
 
 ## Current limits and next steps
 
@@ -74,7 +74,7 @@ This is an initial syntax-based extraction slice, not a complete C# semantic or 
 - The analyzer does not yet use a configured Roslyn compilation/reference set for compiler-grade symbol binding.
 - Runtime values, arbitrary wrappers, and unsupported integer-backed builder forms remain explicit diagnostics.
 - The pinned FSM_API contract revision and pinned real-consumer fixture must be deliberately reviewed when their source contracts change.
-- Generated diagrams are not yet a public Pages gallery. A future gallery must retain exact source revisions, link graph elements to owning source, distinguish verified structure from unresolved evidence, and publish only through the governed CiAi/StoryBuilder process.
+- The browser-based Architectural Observatory and its artifact-assembly workflow now exist on `development`. Its first successful exact-head Pages artifact has not yet been verified; publication remains a separate governed action. The gallery must retain exact source revisions, link graph elements to owning source, and distinguish verified structure from unresolved evidence.
 
 The next useful expansion is not "more diagram types at any cost." It is stronger, reviewable source provenance and consumer coverage, followed by an optional renderer adapter once GUI's generic contract is available on an accepted baseline.
 
