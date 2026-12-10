@@ -23,7 +23,7 @@ The first consumer proof is the pinned SingularityBot source fixture:
 - Consumer: `TrentBest/TheSingularityWorkshop.SingularityBot`
 - Consumer source revision: `7f2c1f44e0666ef56c70ccf24e4715382197b2eb`
 - FSM_API contract revision: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`
-- Latest exact-head validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
+- Initial implementation validation and deployment: [Diagrams run #69](https://github.com/TrentBest/Diagrams/actions/runs/48446958966), source `84147b7a2a218ecdd5e9b0a7e7a1e5a730a63d14`. Build, fixture tests, pinned consumer checkout, real extraction, artifact assembly/upload, and CiAi deployment passed. The inspected artifact contains 21 machines, 73 states, 124 transitions, and 5 diagnostics. The documentation alignment was revalidated and redeployed by [run #70](https://github.com/TrentBest/Diagrams/actions/runs/48447225054). The live destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/).
 
 Each Pages build generates its data from the checked-out source in that same workflow run and stamps the actual Diagrams source SHA, consumer SHA, API contract SHA, workflow run ID, and run attempt into the artifact. Do not copy a stale JSON/Mermaid fixture into the site and present it as current.
 
