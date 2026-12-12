@@ -103,8 +103,44 @@ internal static class GraphComparison
         result.Machines = result.Machines.OrderBy(machine => machine.Name, StringComparer.Ordinal)
             .ThenBy(machine => machine.Identity, StringComparer.Ordinal).ToList();
         result.Ambiguities = result.Ambiguities.OrderBy(item => item.Identity, StringComparer.Ordinal).ToList();
+        result.Diagnostics = CompareDiagnostics(before.Diagnostics, after.Diagnostics);
         return result;
     }
+
+    private static List<DiagnosticComparison> CompareDiagnostics(
+        IReadOnlyList<ExtractionDiagnostic> before, IReadOnlyList<ExtractionDiagnostic> after)
+    {
+        var beforeGroups = before.GroupBy(DiagnosticKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+        var afterGroups = after.GroupBy(DiagnosticKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+        var result = new List<DiagnosticComparison>();
+
+        foreach (var key in beforeGroups.Keys.Union(afterGroups.Keys, StringComparer.Ordinal)
+            .OrderBy(value => value, StringComparer.Ordinal))
+        {
+            beforeGroups.TryGetValue(key, out var oldItems);
+            afterGroups.TryGetValue(key, out var newItems);
+            oldItems ??= [];
+            newItems ??= [];
+            result.Add(new DiagnosticComparison
+            {
+                Identity = key,
+                Status = oldItems.Count == 0 ? "added" : newItems.Count == 0 ? "removed" :
+                    oldItems.Count == newItems.Count ? "unchanged" : "changed",
+                BeforeCount = oldItems.Count,
+                AfterCount = newItems.Count,
+                Before = oldItems,
+                After = newItems
+            });
+        }
+
+        return result;
+    }
+
+    private static string DiagnosticKey(ExtractionDiagnostic diagnostic) =>
+        JsonSerializer.Serialize(new object?[] { diagnostic.Code, diagnostic.Severity, diagnostic.Message,
+            diagnostic.Source?.File });
 
     private static List<string> DescribeChanges(FsmGraph before, FsmGraph after)
     {
@@ -163,6 +199,7 @@ internal sealed class GraphComparisonDocument
     public SnapshotIdentity After { get; set; } = new();
     public List<MachineComparison> Machines { get; set; } = [];
     public List<AmbiguousMachineIdentity> Ambiguities { get; set; } = [];
+    public List<DiagnosticComparison> Diagnostics { get; set; } = [];
 }
 
 internal sealed class SnapshotIdentity
@@ -188,4 +225,14 @@ internal sealed class AmbiguousMachineIdentity
     public int AfterCount { get; set; }
     public List<SourceSpan> BeforeSources { get; set; } = [];
     public List<SourceSpan> AfterSources { get; set; } = [];
+}
+
+internal sealed class DiagnosticComparison
+{
+    public string Identity { get; set; } = "";
+    public string Status { get; set; } = "";
+    public int BeforeCount { get; set; }
+    public int AfterCount { get; set; }
+    public List<ExtractionDiagnostic> Before { get; set; } = [];
+    public List<ExtractionDiagnostic> After { get; set; } = [];
 }
