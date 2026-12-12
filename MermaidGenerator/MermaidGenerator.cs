@@ -343,6 +343,11 @@ internal static class MermaidGenerator
             var comparison = GraphComparison.Compare(first, second);
             if (comparison.Machines.Count != first.Machines.Count || comparison.Machines.Any(machine => machine.Status != "unchanged"))
                 throw new InvalidOperationException("Identical extraction snapshots must compare deterministically as unchanged.");
+            if (comparison.Diagnostics.Count != first.Diagnostics.Select(diagnostic =>
+                    System.Text.Json.JsonSerializer.Serialize(new object?[] { diagnostic.Code, diagnostic.Severity, diagnostic.Message, diagnostic.Source?.File }))
+                    .Distinct(StringComparer.Ordinal).Count() ||
+                comparison.Diagnostics.Any(diagnostic => diagnostic.Status != "unchanged"))
+                throw new InvalidOperationException("Identical extraction snapshots must preserve diagnostics as unchanged comparison evidence.");
             var duplicateIdentity = new ExtractionDocument { SourceRepository = first.SourceRepository, SourceSha = first.SourceSha,
                 Machines = [first.Machines[0], first.Machines[0]] };
             var ambiguousComparison = GraphComparison.Compare(duplicateIdentity, second);
