@@ -34,7 +34,7 @@ internal static class GraphComparison
                 $"{comparison.Ambiguities.Count} ambiguous identity group(s).");
             return 0;
         }
-        catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException)
+        catch (Exception exception) when (exception is IOException or JsonException)
         {
             Console.Error.WriteLine($"Graph comparison failed: {exception.Message}");
             return 2;
