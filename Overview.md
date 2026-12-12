@@ -40,6 +40,18 @@ The command writes:
 - `fsm-graphs.json`: renderer-neutral FSM graph data, source spans, captured inert expressions, and diagnostics.
 - `fsm-graphs.mmd`: a deterministic Mermaid projection of the extracted graph.
 
+Compare two saved extraction documents with the same CLI:
+
+```bash
+dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
+  --compare-before artifacts/before/fsm-graphs.json \
+  --compare-after artifacts/after/fsm-graphs.json \
+  --output artifacts/fsm-graph-comparison.json
+```
+
+The comparison matches a machine only by a unique `(name, runtime backend)` identity. Unique matches are classified as added, removed, changed, or unchanged; duplicate identities are surfaced as ambiguities with candidate source spans and are not guessed into pairs. Matched records retain complete before/after graph evidence and revisions. Change fields cover runtime/process metadata, initial-state declaration and derivation, states, transitions, captured callback/condition text, and constant-resolution chains. The comparison is deterministic and intentionally FSM-specific; renamed machines are not assumed to be the same machine.
+
+
 The consumer repository identity is recorded in the graph document and the full 40-character SHA is copied to every provenance span. The graph also records the FSM_API contract revision used to interpret builder semantics: `TrentBest/FSM_API@7fd35ec00ad43762dc780f688f4c64a5f64fff31`. The current pinned consumer snapshot is `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`. The FSM_API contract pin remains at the audited revision because the factory and builder declarations used by this extractor are unchanged there; subsequent runtime and documentation changes are not silently substituted for the source contract. Callers are responsible for ensuring the source directory is an exact checkout of the declared consumer repository and SHA; the CLI validates SHA shape but does not independently verify the checkout. The repository workflow separately compares `git -C consumer rev-parse HEAD` with the shared pinned SHA and passes that observed full SHA to the extractor. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. After successful build and artifact upload, a separate reusable CiAi deployment job publishes the artifact on pushes to `development`; pull-request builds do not deploy.
 
 ### Current extraction boundary
