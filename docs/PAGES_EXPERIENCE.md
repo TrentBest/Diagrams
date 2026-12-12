@@ -54,6 +54,11 @@ The first useful screen should contain:
 
 The current browser projection is a dependency-free SVG graph built directly from the extracted JSON. The companion Mermaid projection, graph JSON, and build-provenance JSON are downloadable from the instrument; the page does not load a Mermaid CDN. The site must not claim a GUI.SVG, Renderer, Visualize, or live FSM runtime integration until that integration exists and is independently validated.
 
+### Revision comparison capability
+
+The extractor now includes a separate CLI path for comparing two saved source-derived graph documents. It reports additions, removals, semantic changes, and unchanged machines only where the `(machine name, runtime backend)` identity is unique on both sides. Duplicate identities remain explicitly ambiguous and include candidate source provenance; no position-based pairing or rename inference is performed. Each matched comparison retains the complete before/after graph records, so source revisions and spans remain inspectable. This is an engineering capability, not yet a new Observatory screen: the current Pages experience continues to present the validated pinned snapshot until a deliberate UI design and artifact contract for revision selection is accepted.
+
+
 ## Accessibility and visitor control
 
 - Keyboard-operable machine, state, transition, and diagnostic selection with visible focus.
