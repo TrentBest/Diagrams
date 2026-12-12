@@ -14,6 +14,8 @@ internal static class MermaidGenerator
     private static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--self-test") return RunSelfTests();
+        if (args.Length == 6 && args[0] == "--compare-before" && args[2] == "--compare-after" && args[4] == "--output")
+            return GraphComparison.Run(args[1], args[3], args[5]);
 
         if (!TryReadArguments(args, out var sourceRoot, out var sourceRepository, out var sourceSha, out var outputPath))
         {
@@ -337,6 +339,15 @@ internal static class MermaidGenerator
                 throw new InvalidOperationException("Custom FSM API wrappers must be reported rather than misclassified as the direct API.");
             if (serializedFirst != serializedSecond)
                 throw new InvalidOperationException("Extraction output is not deterministic.");
+
+            var comparison = GraphComparison.Compare(first, second);
+            if (comparison.Machines.Count != first.Machines.Count || comparison.Machines.Any(machine => machine.Status != "unchanged"))
+                throw new InvalidOperationException("Identical extraction snapshots must compare deterministically as unchanged.");
+            var duplicateIdentity = new ExtractionDocument { SourceRepository = first.SourceRepository, SourceSha = first.SourceSha,
+                Machines = [first.Machines[0], first.Machines[0]] };
+            var ambiguousComparison = GraphComparison.Compare(duplicateIdentity, second);
+            if (!ambiguousComparison.Ambiguities.Any())
+                throw new InvalidOperationException("Duplicate machine identities must be reported as ambiguous, not matched by position.");
 
             var mermaid = RenderMermaid(first);
             if (!mermaid.Contains("Any state", StringComparison.Ordinal)
