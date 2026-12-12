@@ -68,6 +68,20 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
 
 The command writes both `fsm-graphs.json` and the sibling `fsm-graphs.mmd`. Generated files are copied into the validated Pages artifact by the workflow; they are not committed to the repository or written to the consumer repository. The workflow uploads that artifact, then a separate CiAi deployment job publishes it on successful pushes to `development`. Pull-request validation does not deploy. Package publication is unrelated and is not performed.
 
+## Compare two extracted revisions
+
+The CLI can compare two previously generated extraction documents without reopening or executing either consumer assembly:
+
+```bash
+dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- \
+  --compare-before artifacts/before/fsm-graphs.json \
+  --compare-after artifacts/after/fsm-graphs.json \
+  --output artifacts/fsm-graph-comparison.json
+```
+
+Comparison identity is deliberately conservative: machine name plus runtime-backend identity. A machine is marked added, removed, changed, or unchanged only when that identity is unique on both sides. Duplicate identities are emitted in a separate ambiguity collection with each candidate's source span; they are never paired by array position or guessed continuity. Matched entries retain the complete before/after graph records, including source revisions and spans. Semantic change fields cover process metadata, runtime backend, initial-state declaration/derivation, state names, transitions, captured callback/condition text, and constant-resolution chains. Ordering is deterministic. This is an FSM snapshot comparison, not a general-purpose graph-diff engine; it does not infer runtime behavior or correlate renamed machines.
+
+
 ## Current limits and next steps
 
 This is an initial syntax-based extraction slice, not a complete C# semantic or interprocedural analyzer.
