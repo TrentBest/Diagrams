@@ -354,8 +354,18 @@ internal static class MermaidGenerator
             if (!ambiguousComparison.Ambiguities.Any())
                 throw new InvalidOperationException("Duplicate machine identities must be reported as ambiguous, not matched by position.");
 
-            var changedSnapshot = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
+            var clonedSnapshot = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
                 ?? throw new InvalidOperationException("Could not clone the extraction fixture for comparison tests.");
+            var changedSnapshot = new ExtractionDocument
+            {
+                SourceRepository = clonedSnapshot.SourceRepository,
+                SourceSha = "abcdef0123456789abcdef0123456789abcdef01",
+                ApiContractRepository = clonedSnapshot.ApiContractRepository,
+                ApiContractSha = clonedSnapshot.ApiContractSha,
+                ApiContractAnyStateIdentifierValue = clonedSnapshot.ApiContractAnyStateIdentifierValue,
+                Machines = clonedSnapshot.Machines,
+                Diagnostics = clonedSnapshot.Diagnostics
+            };
             var changedTrafficLight = changedSnapshot.Machines.Single(candidate => candidate.Name == "TrafficLight");
             changedTrafficLight.ProcessRate = changedTrafficLight.ProcessRate == -1 ? 0 : -1;
             var removedMachineName = changedSnapshot.Machines[1].Name;
