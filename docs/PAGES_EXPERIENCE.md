@@ -94,7 +94,7 @@ The delivery states must remain separate:
 5. The public route is observed.
 6. Browser interaction and accessibility are independently exercised.
 
-The repository is public and GitHub Pages is enabled. The deployed implementation-baseline artifact from [run #86](https://github.com/TrentBest/Diagrams/actions/runs/48675915132) was assembled, uploaded, and deployed successfully on `e376bf604192d17f05bf01965c523efed767b2db`. It contains 21 source-derived machines, 73 states, 124 transitions, and 5 diagnostics, with the source and consumer revisions stamped in `data/build.json`. The public route is live at [https://trentbest.github.io/Diagrams/](https://trentbest.github.io/Diagrams/). Real-browser interaction/accessibility acceptance and StoryBuilder's roster decision remain outstanding; no package release is involved.
+The repository is public and GitHub Pages is enabled. The latest exact-head artifact was assembled, uploaded, and deployed successfully by [run #103](https://github.com/TrentBest/Diagrams/actions/runs/49011897536) on `0728a2fd4241abfabcccb486f25167874e534716`. The run passed build, fixture tests, pinned consumer extraction, artifact validation, and the separate CiAi deployment job. The artifact carries the same-run source and consumer provenance in `data/build.json`. The public destination is [The Architectural Observatory](https://trentbest.github.io/Diagrams/); this is deployment evidence, not an independent fresh browser observation. Real-browser interaction/accessibility acceptance and StoryBuilder's roster decision remain outstanding; no package release is involved.
 
 ## First delivery gate
 
