@@ -393,6 +393,54 @@ internal static class MermaidGenerator
                 !delta.Diagnostics.Any(item => item.Status == "removed" && item.BeforeCount == 1 && item.AfterCount == 0))
                 throw new InvalidOperationException("Comparison must classify added and removed extraction diagnostics.");
 
+            var semanticClone = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
+                ?? throw new InvalidOperationException("Could not clone the semantic comparison fixture.");
+            var semanticSnapshot = new ExtractionDocument
+            {
+                SourceRepository = semanticClone.SourceRepository,
+                SourceSha = "fedcba9876543210fedcba9876543210fedcba98",
+                ApiContractRepository = semanticClone.ApiContractRepository,
+                ApiContractSha = semanticClone.ApiContractSha,
+                ApiContractAnyStateIdentifierValue = semanticClone.ApiContractAnyStateIdentifierValue,
+                Machines = semanticClone.Machines,
+                Diagnostics = semanticClone.Diagnostics
+            };
+            var semanticTrafficLight = semanticSnapshot.Machines.Single(candidate => candidate.Name == "TrafficLight");
+            semanticTrafficLight.ProcessingGroup = "LateUpdate";
+            semanticTrafficLight.InitialState = "Green";
+            semanticTrafficLight.InitialStateDerivedFrom = "comparison fixture override";
+            semanticTrafficLight.States[0].Name = "RedRenamed";
+            semanticTrafficLight.States[0].OnEnter!.Text = "context => false";
+            semanticTrafficLight.Transitions[0].Condition!.Text = "context => false";
+            var semanticWrapper = semanticSnapshot.Machines.Single(candidate => candidate.Name == "Wrapper");
+            semanticWrapper.ConstantResolutions[0].Value = "ChangedConstant";
+            var semanticDelta = GraphComparison.Compare(first, semanticSnapshot);
+            var semanticChanges = semanticDelta.Machines.Single(item => item.Name == "TrafficLight" && item.Status == "changed").Changes;
+            if (!semanticChanges.Contains("processingGroup", StringComparer.Ordinal) ||
+                !semanticChanges.Contains("initialState", StringComparer.Ordinal) ||
+                !semanticChanges.Contains("initialStateDerivation", StringComparer.Ordinal) ||
+                !semanticChanges.Contains("states", StringComparer.Ordinal) ||
+                !semanticChanges.Contains("transitions", StringComparer.Ordinal) ||
+                !semanticChanges.Contains("capturedExpressions", StringComparer.Ordinal) ||
+                !semanticDelta.Machines.Single(item => item.Name == "Wrapper" && item.Status == "changed")
+                    .Changes.Contains("constantResolutions", StringComparer.Ordinal))
+                throw new InvalidOperationException("Comparison must detect processing, initial-state, state, transition, expression, and constant-resolution changes.");
+
+            var backendClone = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
+                ?? throw new InvalidOperationException("Could not clone the backend identity fixture.");
+            var backendSnapshot = new ExtractionDocument
+            {
+                SourceRepository = backendClone.SourceRepository,
+                SourceSha = "00112233445566778899aabbccddeeff00112233",
+                Machines = backendClone.Machines,
+                Diagnostics = backendClone.Diagnostics
+            };
+            backendSnapshot.Machines.Single(candidate => candidate.Name == "TrafficLight").RuntimeBackend = "DifferentBackend";
+            var backendDelta = GraphComparison.Compare(first, backendSnapshot);
+            if (!backendDelta.Machines.Any(item => item.Name == "TrafficLight" && item.Status == "removed") ||
+                !backendDelta.Machines.Any(item => item.Name == "TrafficLight" && item.Status == "added"))
+                throw new InvalidOperationException("A runtime-backend identity change must remain an explicit removal/addition rather than a guessed match.");
+
             var mermaid = RenderMermaid(first);
             if (!mermaid.Contains("Any state", StringComparison.Ordinal)
                 || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
