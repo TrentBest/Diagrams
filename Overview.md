@@ -77,6 +77,12 @@ dotnet run --project MermaidGenerator/MermaidGenerator.csproj -- --self-test
 
 The repository validation workflow builds on .NET 10 and runs these fixture checks. It also sparse-checks out the production `src/SingularityBot` project from `TrentBest/TheSingularityWorkshop.SingularityBot@19b0d93134cb1b46465d2cb52f8121c32957ef3c`, runs the same extractor against that exact source SHA, and asserts that it produces at least one graph and at least one `BotFsmApi` integer-backed graph. Generated JSON/Mermaid files are copied from the runner's temporary directory into the Pages artifact; they are not committed or written to the consumer repository. The artifact is deployed by the separate CiAi job only after a successful push build on `development`. The extractor is an initial source-analysis slice, not yet a complete interprocedural analyzer or a released reusable consumer tool.
 
+
+
+### Comparison regression coverage
+
+The comparison self-tests cover identical snapshots, duplicate machine identities that must remain ambiguous, and a two-revision fixture with a distinct source SHA. The latter verifies a process-rate semantic change, one removed machine, one added machine, and independent diagnostic addition/removal counts. These checks run inside the same source-extractor fixture-test step as the extraction tests. The exact current development revision `a7eb86516f17f938d9bd1fac2fd1af8c41246666` passed [validation run #110](https://github.com/TrentBest/Diagrams/actions/runs/49047399311), including real pinned-consumer extraction, Observatory artifact validation, and the separate CiAi Pages deployment. This proves build/artifact publication for that revision; it is not a substitute for fresh browser interaction/accessibility acceptance.
+
 ## Distinct graph domains and ownership
 
 Diagrams is the FSM-specific source-graph producer. It does not own every graph in the Workshop:
