@@ -147,7 +147,6 @@ internal static class GraphComparison
         var changes = new List<string>();
         if (before.ProcessRate != after.ProcessRate) changes.Add("processRate");
         if (before.ProcessingGroup != after.ProcessingGroup) changes.Add("processingGroup");
-        if (before.RuntimeBackend != after.RuntimeBackend) changes.Add("runtimeBackend");
         if (before.InitialState != after.InitialState) changes.Add("initialState");
         if (before.InitialStateDerivedFrom != after.InitialStateDerivedFrom) changes.Add("initialStateDerivation");
 
