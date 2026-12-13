@@ -354,6 +354,36 @@ internal static class MermaidGenerator
             if (!ambiguousComparison.Ambiguities.Any())
                 throw new InvalidOperationException("Duplicate machine identities must be reported as ambiguous, not matched by position.");
 
+            var changedSnapshot = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
+                ?? throw new InvalidOperationException("Could not clone the extraction fixture for comparison tests.");
+            changedSnapshot.SourceSha = "abcdef0123456789abcdef0123456789abcdef01";
+            var changedTrafficLight = changedSnapshot.Machines.Single(candidate => candidate.Name == "TrafficLight");
+            changedTrafficLight.ProcessRate = changedTrafficLight.ProcessRate == -1 ? 0 : -1;
+            var removedMachineName = changedSnapshot.Machines[1].Name;
+            changedSnapshot.Machines.RemoveAt(1);
+            var addedMachine = JsonSerializer.Deserialize<FsmGraph>(JsonSerializer.Serialize(machine))
+                ?? throw new InvalidOperationException("Could not clone the added-machine fixture.");
+            addedMachine.Name = "AddedComparisonFixture";
+            changedSnapshot.Machines.Add(addedMachine);
+            if (first.Diagnostics.Count > 0) changedSnapshot.Diagnostics.RemoveAt(0);
+            changedSnapshot.Diagnostics.Add(new ExtractionDiagnostic
+            {
+                Code = "AddedComparisonFixture",
+                Severity = "warning",
+                Message = "Synthetic diagnostic used only by the comparison self-test.",
+                Source = first.Machines[0].Source
+            });
+
+            var delta = GraphComparison.Compare(first, changedSnapshot);
+            if (!delta.Machines.Any(item => item.Name == "TrafficLight" && item.Status == "changed" &&
+                    item.Changes.Contains("processRate", StringComparer.Ordinal)) ||
+                !delta.Machines.Any(item => item.Name == removedMachineName && item.Status == "removed") ||
+                !delta.Machines.Any(item => item.Name == "AddedComparisonFixture" && item.Status == "added"))
+                throw new InvalidOperationException("Comparison must classify semantic machine changes, removals, and additions.");
+            if (!delta.Diagnostics.Any(item => item.Status == "added" && item.BeforeCount == 0 && item.AfterCount == 1) ||
+                !delta.Diagnostics.Any(item => item.Status == "removed" && item.BeforeCount == 1 && item.AfterCount == 0))
+                throw new InvalidOperationException("Comparison must classify added and removed extraction diagnostics.");
+
             var mermaid = RenderMermaid(first);
             if (!mermaid.Contains("Any state", StringComparison.Ordinal)
                 || !mermaid.Contains("TrafficLight", StringComparison.Ordinal) && !mermaid.Contains("Fixtures.cs", StringComparison.Ordinal))
@@ -430,7 +460,7 @@ internal static class MermaidGenerator
             if (scopeResult.Machines.Count != 0)
                 throw new InvalidOperationException("A namespace import or alias in a sibling namespace must not authorize an unrelated FSM factory call.");
 
-            Console.WriteLine("PASS: direct string FSMs, BotFsmApi integer adapter, transitive const strings, dynamic-group refusal, named transitions, pinned adapter any-state mapping, scoped imports, provenance, unsupported paths, shadow rejection, and deterministic output.");
+            Console.WriteLine("PASS: direct string FSMs, BotFsmApi integer adapter, transitive const strings, dynamic-group refusal, named transitions, pinned adapter any-state mapping, scoped imports, provenance, unsupported paths, shadow rejection, deterministic output, and added/removed/changed graph plus diagnostic comparisons.");
             return 0;
         }
         catch (Exception exception)
