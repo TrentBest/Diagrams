@@ -356,7 +356,6 @@ internal static class MermaidGenerator
 
             var changedSnapshot = JsonSerializer.Deserialize<ExtractionDocument>(serializedFirst)
                 ?? throw new InvalidOperationException("Could not clone the extraction fixture for comparison tests.");
-            changedSnapshot.SourceSha = "abcdef0123456789abcdef0123456789abcdef01";
             var changedTrafficLight = changedSnapshot.Machines.Single(candidate => candidate.Name == "TrafficLight");
             changedTrafficLight.ProcessRate = changedTrafficLight.ProcessRate == -1 ? 0 : -1;
             var removedMachineName = changedSnapshot.Machines[1].Name;
