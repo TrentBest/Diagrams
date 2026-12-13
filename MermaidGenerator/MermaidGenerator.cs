@@ -413,7 +413,7 @@ internal static class MermaidGenerator
             semanticTrafficLight.States[0].OnEnter!.Text = "context => false";
             semanticTrafficLight.Transitions[0].Condition!.Text = "context => false";
             var semanticWrapper = semanticSnapshot.Machines.Single(candidate => candidate.Name == "Wrapper");
-            semanticWrapper.ConstantResolutions[0].Value = "ChangedConstant";
+            semanticWrapper.ConstantResolutions[0] = semanticWrapper.ConstantResolutions[0] with { Value = "ChangedConstant" };
             var semanticDelta = GraphComparison.Compare(first, semanticSnapshot);
             var semanticChanges = semanticDelta.Machines.Single(item => item.Name == "TrafficLight" && item.Status == "changed").Changes;
             if (!semanticChanges.Contains("processingGroup", StringComparer.Ordinal) ||
