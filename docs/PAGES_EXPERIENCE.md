@@ -105,3 +105,7 @@ Remaining acceptance:
 - obtain StoryBuilder's destination-roster placement and handoff confirmation. The owner brief and current exact-head evidence have been submitted to [StoryBuilder issue #21](https://github.com/TrentBest/StoryBuilder/issues/21); the shared roster remains StoryBuilder-owned.
 
 The repository is already public and Pages-enabled. Successful pushes to `development` trigger the validated artifact deployment; pull-request builds remain non-publishing. This authorization does not extend to package releases, master promotion, or branch deletion.
+
+## Latest exact-head deployment checkpoint
+
+The documentation-only development head `4f6eb4b1a3a647d743527e2b9d9aa50e38b4bf52` passed [Diagrams workflow #125](https://github.com/TrentBest/Diagrams/actions/runs/49206831487). Build, extractor fixtures, pinned SingularityBot extraction, Observatory artifact assembly/validation/upload, and the separate CiAi Pages deployment all passed. This supersedes the prior #122 checkpoint as the latest exact-head deployment evidence; #119 remains the implementation/comparison regression proof. The public destination is deployed, but independent browser interaction/accessibility acceptance and StoryBuilder's canonical destination/roster acceptance remain outstanding. No StoryBuilder-owned records were changed.
