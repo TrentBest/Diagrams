@@ -215,8 +215,11 @@ function renderGraph(machine, stage) {
     } else { sx=from.x+150; sy=from.y+42; }
     const ex=to.x, ey=to.y+42;
     const curve = Math.max(36,Math.abs(ex-sx)*.25);
-    const path=svgElement("path",{d:"M "+sx+" "+sy+" C "+(sx+curve)+" "+sy+" "+(ex-curve)+" "+ey+" "+ex+" "+ey,class:"graph-edge", "marker-end":"url(#arrow)"});
-    path.addEventListener("click",()=>showDetail("Transition "+(t.From||"ANY")+" → "+(t.To||"unresolved"),"RESOLVED TRANSITION",t.Source,t.Condition?.Text||"No condition text captured."));
+    const transitionLabel="Transition "+(t.From||"ANY")+" → "+(t.To||"unresolved)";
+    const path=svgElement("path",{d:"M "+sx+" "+sy+" C "+(sx+curve)+" "+sy+" "+(ex-curve)+" "+ey+" "+ex+" "+ey,class:"graph-edge", "marker-end":"url(#arrow)",tabindex:"0",role:"button","aria-label":transitionLabel});
+    const inspectTransition=()=>showDetail(transitionLabel,"RESOLVED TRANSITION",t.Source,t.Condition?.Text||"No condition text captured.");
+    path.addEventListener("click",inspectTransition);
+    path.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();inspectTransition();}});
     edgeLayer.append(path);
     if(t.IsAnyState){const g=svgElement("g",{class:"any-origin"});g.append(svgElement("circle",{cx:25,cy:25,r:15}));const tx=svgElement("text",{x:25,y:28,"text-anchor":"middle"});tx.textContent="ANY";g.append(tx);edgeLayer.append(g);}
   });
