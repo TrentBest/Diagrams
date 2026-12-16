@@ -12,3 +12,5 @@
 .artifact-exports{display:flex;flex-wrap:wrap;gap:10px 18px;padding:14px 2px 2px;border-top:1px solid var(--line);margin-top:12px}
 .artifact-exports a{color:var(--cyan);font:10px 'DM Mono',monospace;text-decoration:none}
 .artifact-exports a:hover{text-decoration:underline;text-underline-offset:3px}
+
+.graph-node:focus-visible rect,.graph-edge:focus-visible{outline:none;stroke:var(--cyan);stroke-width:3;filter:drop-shadow(0 0 5px #71d9e899)}
