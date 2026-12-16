@@ -100,3 +100,7 @@ References: [CiAi repository build graph](https://github.com/TrentBest/TheSingul
 `FSM_API_Overview.md`, `FSM_API/FSM_API.md`, and `FSM_UnityIntegrationFlowChart.md` are historical, manually authored Mermaid references. They are not emitted by the current Roslyn extractor and have not yet been revalidated against a pinned current FSM_API source revision. Treat them as archival context, not authoritative API or lifecycle specifications, until they are rebuilt from verified source evidence.
 
 The binary `Overview.pdf` and the older `FSM_API/FSM_API.mmd` / `FSM_API/FSM_API_fixed.mmd` exports have not been refreshed since 2025-09-09. They remain archival files, not current source-derived output. This Markdown overview and the source-stamped Architectural Observatory are the current engineering references.
+
+## Latest exact-head verification
+
+The docs-only development head `4f6eb4b1a3a647d743527e2b9d9aa50e38b4bf52` passed [workflow #125](https://github.com/TrentBest/Diagrams/actions/runs/49206831487). The .NET build, source-extractor fixtures, pinned SingularityBot production-source extraction, Observatory artifact assembly/validation/upload, and separate CiAi Pages deployment all completed successfully. Run #119 remains the expanded implementation/comparison regression proof; #122 validated the preceding documentation-aligned revision. The current head is now the latest validated/deployed revision. This does not substitute for independent browser interaction/accessibility acceptance or StoryBuilder's canonical destination/roster decision.
